@@ -106,6 +106,7 @@
   document.body.append(feedback);
   const filters = new Map();
   let board;
+  let orderFocus;
   let emptyFilter;
   let dismissUndo;
   const panels = new Map();
@@ -225,6 +226,10 @@
     renderPrep();
     for (const view of noteViews.values()) paintNotes(view);
     if (board) paintNotes(board);
+    if (orderFocus) {
+      focusOrderHandle(orderFocus.list,orderFocus.id);
+      orderFocus = null;
+    }
     if (oldOutfits !== JSON.stringify(state.outfits)) {
       refreshFaces();
       if (byId('profile').open) syncProfile();
@@ -399,12 +404,30 @@
     panels.set('links',{list:byId('useful-links'),editor});
     paintNotes(board);
   }
+  function prepOrder(group, entries) {
+    return bySavedOrder(entries,state.orders?.[group]?.ids);
+  }
+  function paintPrepRows(list, group, all, entries) {
+    if (!state.orders) {
+      list.replaceChildren(...entries.map(entry => entry.row));
+      return;
+    }
+    setOrderedRows(list,entries,(ids,moved) => {
+      const order = replaceVisibleOrder(all.map(entry => entry.id),ids);
+      write({op:'reorderPrep',group,ids:order,rev:state.orders[group]?.rev || 0},() => {
+        if (list.contains(document.activeElement) || document.activeElement === document.body) {
+          orderFocus = {list,id:moved};
+        }
+      });
+    });
+  }
   function renderPrep() {
     if (!state?.items || !filters.size) return;
     const completed = state.items.filter(item => currentCheck(item)?.done);
     const pending = state.items.filter(item => !currentCheck(item)?.done);
     const mine = pending.filter(item => item.kind === 'personal' || item.assignee === self());
     const groups = {all:pending,mine,done:completed};
+    const visible = new Set(groups[filtering].map(item => item.id));
     for (const [filter,{control,count}] of filters) {
       control.setAttribute('aria-pressed',String(filter === filtering));
       count.textContent = groups[filter].length;
@@ -415,7 +438,8 @@
     useful.hidden = filtering !== 'all';
     for (const [kind,panel] of panels) {
       if (kind === 'links') {
-        const rows = state.links.map(link => {
+        const links = prepOrder('links',state.links);
+        const rows = links.map(link => {
           const li = el('li','reference-row');
           const anchor = el('a','reference-link');
           anchor.href = link.url;
@@ -424,19 +448,22 @@
           anchor.title = link.url;
           anchor.append(el('strong','',link.title),el('span','reference-url',link.url.replace(/^https?:\/\//,'')));
           li.append(anchor,rowActions(link.title,() => referenceEditor(link,panel.editor),() => remove('link',link)));
-          return li;
+          return {id:link.id,label:link.title,row:li};
         });
-        panel.list.replaceChildren(...rows);
+        paintPrepRows(panel.list,'links',links,rows);
         byId('useful-empty').hidden = rows.length > 0;
         continue;
       }
-      const items = groups[filtering].filter(item => item.kind === kind);
+      const all = prepOrder(kind,state.items.filter(item => item.kind === kind));
+      const items = all.filter(item => visible.has(item.id));
       panel.title.textContent = kind === 'todo' && filtering === 'done' ? '완료한 할 일' : kindList[kind];
       panel.box.dataset.completed = filtering === 'done';
       panel.box.hidden = !items.length && filtering !== 'all';
       panel.add.hidden = filtering === 'done';
       const empty = filtering === 'done' ? '완료한 항목이 없어요.' : filtering === 'mine' ? '내 담당 항목이 없어요.' : '준비할 항목이 없어요.';
-      panel.list.replaceChildren(...(items.length ? items.map(item => itemRow(item,panel.editor)) : [el('li','pack-empty',empty)]));
+      if (items.length) {
+        paintPrepRows(panel.list,kind,all,items.map(item => ({id:item.id,label:item.title,row:itemRow(item,panel.editor)})));
+      } else panel.list.replaceChildren(el('li','pack-empty',empty));
     }
   }
 
@@ -478,7 +505,7 @@
   }
   function paintNotes(view) {
     const {day,visit,list,badge} = view;
-    const notes = visit ? notesHere(day,visit) : state.notes.filter(note => note.place === 'trip-board');
+    const notes = visit ? notesHere(day,visit) : prepOrder('board',state.notes.filter(note => note.place === 'trip-board'));
     if (visit) {
       const preview = view.preview;
       if (preview) preview.textContent = notes.find(note => note.guide)?.text || notes[0]?.text || '';
@@ -489,7 +516,7 @@
       badge.textContent = '메모 ' + contributed;
     }
     view.block.hidden = visit ? role === 'viewer' && !notes.length : filtering !== 'all';
-    list.replaceChildren(...notes.map(note => {
+    const rows = notes.map(note => {
       const row = el('li','note-row');
       const meta = el('div','note-meta');
       meta.append(el('strong','',note.guide ? '기본 메모' : displayName(note.author)));
@@ -510,8 +537,10 @@
         };
         row.append(rowActions(note.guide ? '기본 메모' : '메모',() => noteEditor(view,note),erase));
       }
-      return row;
-    }));
+      return {id:note.id,label:note.text.slice(0,40),row};
+    });
+    if (visit) list.replaceChildren(...rows.map(entry => entry.row));
+    else paintPrepRows(list,'board',notes,rows);
   }
   function noteSection(block,day,visit) {
     const editor = el('div');

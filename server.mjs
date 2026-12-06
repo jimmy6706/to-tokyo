@@ -10,6 +10,8 @@ const members = {pilgyu:'필규', inhye:'인혜', yuseon:'유선'};
 const owner = 'pilgyu';
 const outfits = new Set(['base','sprout','chiikawa','hachiware','usagi']);
 const categories = new Set(['personal','shared','todo']);
+const prepGroups = ['personal','shared','todo','board','links'];
+const prepOrderKey = (group,member) => group === 'personal' ? 'personal-' + member : group;
 const itemVisibleTo = (item, member) => item.kind !== 'personal' || item.author === member;
 const dayIds = new Set(['16','17','18','19','20']);
 const seedIds = new Set(['yoko-dinner','airbnb-store','saturday-option','shopping-time']);
@@ -161,7 +163,8 @@ export function createStore(path) {
     const items = list('item').filter(item => itemVisibleTo(item,auth.id));
     const visibleItems = new Set(items.map(item => item.id));
     const checks = list('check').filter(check => visibleItems.has(check.item) && (!check.person || check.person === auth.id));
-    return {version,auth,shopping:list('product'),stores:list('store'),planSeeded:!!statements.planSeeded.get(),seeded:!!statements.seeded.get(),people:members,notes,guides,items,checks,links:list('link'),outfits:list('outfit'),
+    const orders = Object.fromEntries(prepGroups.map(group => [group,read('prep-order',prepOrderKey(group,auth.id))]));
+    return {version,auth,orders,shopping:list('product'),stores:list('store'),planSeeded:!!statements.planSeeded.get(),seeded:!!statements.seeded.get(),people:members,notes,guides,items,checks,links:list('link'),outfits:list('outfit'),
       invitations:auth.isOwner ? statements.pending.all(Date.now()) : []};
   }
   function mutate(auth, payload) {
@@ -200,6 +203,21 @@ export function createStore(path) {
         return row;
       }
       function change() {
+        if (op === 'reorderPrep') {
+          const {group,ids} = payload;
+          if (!prepGroups.includes(group) || !Array.isArray(ids)) invalid();
+          const key = prepOrderKey(group,member);
+          const old = read('prep-order',key);
+          if (payload.rev !== (old?.rev || 0)) conflict();
+          const rows = group === 'links' ? list('link') : group === 'board'
+            ? list('note').filter(note => note.place === 'trip-board')
+            : list('item').filter(item => item.kind === group && itemVisibleTo(item,member));
+          const expected = new Set(rows.map(row => row.id));
+          if (ids.length !== expected.size || new Set(ids).size !== expected.size || !ids.every(id => expected.has(id))) conflict();
+          const order = {ids,rev:(old?.rev || 0) + 1};
+          write('prep-order',key,order);
+          return order;
+        }
         if (op === 'seed' || op === 'seedPlan') {
           const revised = op === 'seedPlan';
           if (revised ? statements.planSeeded.get() : statements.seeded.get()) return {};
@@ -342,7 +360,11 @@ export function createTripServer({database, origin = '', pagesUrl = '', roomKey 
   const html = readFileSync(join(core,'index.html'),'utf8').replace('<body>', '<body data-trip-server="member">');
   const viewerHtml = html.replace('data-trip-server="member"','data-trip-server="viewer"').replaceAll(/birth:'[\d-]+'/g,"birth:''")
     .replace(/airbnb:'[^']+'/, "airbnb:'JR 田端駅 南口'");
+  const voucherPage = [readFileSync(join(core,'vouchers/index.html')),'text/html; charset=utf-8'];
   const assets = new Map([
+    ['/vouchers/',voucherPage],
+    ['/vouchers/index.html',voucherPage],
+    ['/vouchers/sw.js',[readFileSync(join(core,'vouchers/sw.js')),'text/javascript; charset=utf-8']],
     ['/trip-planner.js',[readFileSync(join(core,'trip-planner.js')),'text/javascript; charset=utf-8']],
     ['/stage2.js',[readFileSync(join(core,'stage2.js')),'text/javascript; charset=utf-8']],
     ['/stage2.css',[readFileSync(join(core,'stage2.css')),'text/css; charset=utf-8']]

@@ -85,6 +85,7 @@
     }
     .top-icon-btn:hover { background: #eff3f8; color: var(--blue); }
     .top-icon-btn[aria-pressed="true"] { background: var(--day-soft); color: var(--day-ink); }
+    .top-icon-btn { text-decoration: none; }
     .top-icon-btn .btn-label { display: none; }
     .top-icon-btn [data-icon] { display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; }
     @media (min-width: 520px) { .top-icon-btn .btn-label { display: inline; } }
@@ -104,19 +105,17 @@
       border: 1.5px solid transparent; border-radius: 999px;
       background: #f1f4f8; color: var(--muted); transition: background-color .15s, border-color .15s, color .15s;
     }
-    .date[data-day="16"] { --tab-accent: #3b82f6; --tab-soft: #eff6ff; --tab-ink: #1d4ed8; }
-    .date[data-day="17"] { --tab-accent: #eab308; --tab-soft: #fef9c3; --tab-ink: #854d0e; }
-    .date[data-day="18"] { --tab-accent: #8b5cf6; --tab-soft: #f3e8ff; --tab-ink: #5b21b6; }
-    .date[data-day="19"] { --tab-accent: #06b6d4; --tab-soft: #cffafe; --tab-ink: #155e75; }
-    .date[data-day="20"] { --tab-accent: #f97316; --tab-soft: #ffedd5; --tab-ink: #9a3412; }
-    .date-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--tab-accent); flex: none; opacity: .75; }
+    [data-day-color="16"] { --tab-accent: #3b82f6; --tab-soft: #eff6ff; --tab-ink: #1d4ed8; }
+    [data-day-color="17"] { --tab-accent: #eab308; --tab-soft: #fef9c3; --tab-ink: #854d0e; }
+    [data-day-color="18"] { --tab-accent: #8b5cf6; --tab-soft: #f3e8ff; --tab-ink: #5b21b6; }
+    [data-day-color="19"] { --tab-accent: #06b6d4; --tab-soft: #cffafe; --tab-ink: #155e75; }
+    [data-day-color="20"] { --tab-accent: #f97316; --tab-soft: #ffedd5; --tab-ink: #9a3412; }
     .date-number { font-family: var(--mono); font-size: .82rem; font-weight: 760; font-variant-numeric: tabular-nums; }
     .date-week { font-size: .74rem; font-weight: 700; }
     .date:hover { background: #e8edf4; }
     .date[aria-current="date"] {
       background: var(--tab-soft); border-color: var(--tab-accent); color: var(--tab-ink); font-weight: 800;
     }
-    .date[aria-current="date"] .date-dot { opacity: 1; }
     .date.is-today:not([aria-current]) { border-color: #9fb0c8; color: var(--ink); }
 
     /* Page & Views */
@@ -269,6 +268,7 @@
     .badge.pending { background: #fff0c7; color: #7a5415; }
 
     .visit-detail { border-top: 1px solid var(--line); padding: 10px 12px 12px; font-size: .875rem; }
+    .voucher-link { margin-top: 6px; }
     .visit-detail > .links:first-child { margin-top: 0; }
     .visit-detail p + p { margin-top: 5px; }
     .static-guide { margin: 8px 0 2px; padding: 5px 10px; border-left: 2px solid var(--day-border); }
@@ -282,48 +282,35 @@
     .move-row-dist {
       position: absolute; left: -36px; top: 22px; transform: translateY(-50%); z-index: 1;
     }
+    .move { border: 1px solid transparent; border-radius: 12px; }
+    .move[open] { border-color: #c9d3e1; background: var(--surface); }
     .move-summary {
-      display: grid; place-items: center;
-      min-height: 44px; padding: 5px var(--move-side); border-radius: 10px;
+      position: relative; display: grid; place-items: center;
+      min-height: 42px; padding: 5px var(--move-side); border-radius: 11px;
       color: var(--blue); font-size: .79rem; text-align: center;
     }
-    .move[open] > .move-summary { background: var(--sky); }
-    @media (hover: hover) {
-      .move-summary:hover { background: var(--sky); }
+    .move-summary:hover .move-open-label { text-decoration: underline; }
+    .move-open-label {
+      position: absolute; right: 4px; top: 0; height: 42px; width: var(--move-side);
+      display: flex; align-items: center; justify-content: center; gap: 3px;
+      font-size: .74rem; font-weight: 750; white-space: nowrap;
     }
+    .move[open] :is(.move-route-text,.move-open-label) { display: none; }
     .move-group { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; max-width: 100%; }
     .move-group .chevron { flex: none; }
     .move-copy { min-width: 0; display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 0 5px; }
     .move-duration { font-weight: 760; color: var(--ink); font-variant-numeric: tabular-nums; }
     .move-route-text { flex-basis: 100%; color: var(--muted); font-size: .75rem; }
     .move-condition { flex-basis: 100%; color: var(--day-ink); font-size: .75rem; font-weight: 680; }
-    .route-action {
-      position: absolute; top: 0; right: 0;
-      display: inline-flex; align-items: center; justify-content: center; gap: 3px;
-      min-height: 44px; width: var(--move-side); padding-inline: 4px; border-radius: 8px;
-      background: transparent; color: var(--blue);
-      font-size: .74rem; font-weight: 750; text-decoration: none; white-space: nowrap;
-    }
-    .route-action:hover { background: var(--sky); text-decoration: underline; }
-    .move-detail {
-      margin-top: 2px; padding: 9px 12px 11px; font-size: .85rem;
-      background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
-    }
+    .move-detail { padding: 0 12px 12px; font-size: .85rem; text-align: center; }
+    .move-detail .links { justify-content: center; }
+    .route-path { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 6px; margin: 0 0 6px; font-size: .82rem; }
+    .route-path li:not(:last-child)::after { content: "→"; margin-left: 6px; color: var(--muted); }
+    .route-path li:last-child { color: var(--blue); font-weight: 740; }
     @media (max-width: 359px) {
       .schedule > .move-row { --move-side: 58px; }
       .move-group { gap: 4px; }
     }
-    .route-path { margin: 0 0 6px; font-size: .82rem; }
-    .route-path li { position: relative; padding: 1px 0 1px 16px; }
-    .route-path li::before {
-      content: ""; position: absolute; top: .55em; left: 2px; width: 6px; height: 6px;
-      border: 1.5px solid #7385a3; background: white; border-radius: 50%; z-index: 1;
-    }
-    .route-path li:not(:last-child)::after {
-      content: ""; position: absolute; left: 5px; top: .9em; bottom: -.7em; border-left: 1px solid #c3cfe0;
-    }
-    .route-path li:last-child { color: var(--blue); font-weight: 740; }
-    .route-path li:last-child::before { background: var(--blue); border-color: var(--blue); }
 
     /* Day Pager at bottom of schedule */
     .day-pager {
@@ -332,12 +319,11 @@
     }
     .day-pager button {
       display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 8px 12px; border-radius: 12px;
-      border: 1px solid var(--line); background: var(--surface);
+      border: 1px solid var(--tab-accent); background: var(--tab-soft); color: var(--tab-ink);
       text-align: left; line-height: 1.3;
     }
     .day-pager .pager-next {
       grid-column: 2; justify-content: flex-end; text-align: right;
-      background: var(--day-soft); border-color: var(--day-border); color: var(--day-ink);
     }
     .day-pager button:hover { border-color: currentColor; }
     .pager-copy { display: grid; gap: 3px; }
@@ -483,6 +469,7 @@
     }
     .info-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
     .info-card-head h2 { font-size: .95rem; }
+    .fx-controls { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
     .fx-calc { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
     .fx-calc input {
       width: 110px; min-height: 36px; border: 1px solid #cbd5e1; border-radius: 8px;
@@ -606,6 +593,9 @@
       <button class="top-icon-btn" id="open-meals" type="button" aria-label="여행 전체 식사 보기">
         <span data-icon="meal"></span><span class="btn-label">식사</span>
       </button>
+      <a class="top-icon-btn" id="open-vouchers" href="vouchers/index.html" aria-label="여행 바우처">
+        <span data-icon="ticket"></span><span class="btn-label">바우처</span>
+      </a>
       <button class="top-icon-btn" id="open-profile" type="button">
         <span class="crew-stack" id="crew-stack" aria-hidden="true"></span><span id="profile-name" class="btn-label">일행</span>
       </button>
@@ -725,7 +715,7 @@
         <section class="info-card">
           <div class="info-card-head">
             <h2>간편 엔화 계산 &amp; 긴급</h2>
-            <span class="badge">¥100 ≈ ₩920</span>
+            <span class="badge" id="fx-rate">¥100 ≈ ₩920</span>
           </div>
           <div class="fx-calc">
             <label style="font-size:.82rem;font-weight:700">¥ <input id="fx-jpy" type="number" inputmode="numeric" value="1000" min="0" step="100"></label>
@@ -737,12 +727,15 @@
             <button type="button" class="fx-chip" data-jpy="5500">면세 ¥5,500</button>
             <button type="button" class="fx-chip" data-jpy="10000">¥10,000</button>
           </div>
+          <div class="fx-controls"><button type="button" class="action secondary" id="refresh-fx">환율 갱신</button>
+            <p class="trip-quiet" id="fx-status" role="status"></p></div>
           <p class="trip-quiet" style="margin-top:4px">긴급: 경찰 110 · 구급/화재 119 · 영사콜 +82-2-3210-0404</p>
         </section>
       </div>
 
       <details class="info-panel" id="bookings" open>
         <summary>예약 · 항공 · 숙소 <span class="chevron" aria-hidden="true"></span></summary>
+        <a class="action secondary" href="vouchers/index.html">바우처 보관함 열기</a>
         <ul class="info-list" id="booking-list"></ul>
       </details>
 
@@ -797,6 +790,10 @@
 
   <dialog id="meal-dialog" aria-labelledby="meal-heading"><div class="dialog-head"><h2 id="meal-heading">여행 전체 식사</h2><form method="dialog"><button class="action secondary">닫기</button></form></div><div id="meal-list"></div></dialog>
   <dialog id="shop-dialog" aria-labelledby="shop-dialog-title"><div class="dialog-head"><h2 id="shop-dialog-title"></h2><form method="dialog"><button class="action secondary">닫기</button></form></div><div id="shop-dialog-body"></div></dialog>
+  <dialog id="reorder-dialog" aria-labelledby="reorder-title">
+    <div class="dialog-head"><h2 id="reorder-title"></h2><form method="dialog"><button class="action secondary">닫기</button></form></div>
+    <div id="reorder-controls" class="trip-controls"></div>
+  </dialog>
   <dialog id="profile" aria-labelledby="profile-title">
     <div class="dialog-head"><h2 id="profile-title">일행 캐릭터</h2><form method="dialog"><button class="action secondary" autofocus>닫기</button></form></div>
     <div class="crew-picker" id="crew-picker" aria-label="일행 선택"></div>
@@ -1116,6 +1113,7 @@
       shopping: '<path d="M6 8h12l1 12H5L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
       notes: '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/>',
       info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
+      ticket: '<path d="M4 6h16v3a3 3 0 0 0 0 6v3H4v-3a3 3 0 0 0 0-6zM14 9h.01M14 12h.01M14 15h.01"/>',
       map: '<polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/>',
       list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',
       meal: '<path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M17 3v18M17 3c2.5 2 2.5 6 0 8"/>',
@@ -1124,6 +1122,7 @@
       nav: '<polygon points="3 11 22 2 13 21 11 13 3 11"/>',
       train: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 17l-2 4M15 17l2 4M9 14h.01M15 14h.01"/>',
       walk: '<circle cx="13" cy="4" r="1.5"/><path d="M10 21l2-6 3 2 2 4M9 14l2-5 4 2 2-3"/>',
+      grip: '<path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01" stroke-width="3.5"/>',
       up: '<polyline points="18 15 12 9 6 15"/>',
       previous: '<path d="M19 12H5m7-7-7 7 7 7"/>',
       next: '<path d="M5 12h14m-7-7 7 7-7 7"/>'
@@ -1575,7 +1574,9 @@
       }
       const group = el('span','move-group');
       group.append(svgIcon(move.mode === 'walk' ? 'walk' : 'train', 14), copy, chevron());
-      summary.append(group);
+      const openLabel = el('span','move-open-label');
+      openLabel.append(svgIcon('nav',13),'길찾기');
+      summary.append(group,openLabel);
 
       const body = el('div','move-detail');
       const path = el('ol','route-path');
@@ -1587,7 +1588,7 @@
       const [[, stationRoute], ...otherLinks] = move.links;
       const quickRoute = move.fromStay ? directions(move.destination, 'airbnb') : stationRoute;
       if (move.fromStay) otherLinks.unshift(['다바타역 남쪽 출구에서 길찾기', stationRoute]);
-      addLinks(body, otherLinks.filter(([,href]) => href !== quickRoute));
+      addLinks(body, [['길찾기',quickRoute], ...otherLinks.filter(([,href]) => href !== quickRoute)]);
       detail.append(summary,body);
 
       const row = el('div','move-row');
@@ -1597,13 +1598,12 @@
         railDist.append(pill);
         row.append(railDist);
       }
-      const link = externalLink('길찾기', quickRoute, 'route-action');
-      const routeName = move.fromStay ? '숙소 → ' + move.fromStay : move.title;
-      link.setAttribute('aria-label', routeName + ' 길찾기 · 새 탭에서 열기');
-      link.title = routeName;
-      row.append(detail, link);
+      row.append(detail);
       return row;
     }
+    const voucherByVisit = {
+      '16/rs267':'skyliner-in','17/kirin':'kirin','17/tabataSouth':'airbnb','20/nippori':'skyliner-out'
+    };
     function renderVisit(visit) {
       const detail = el('details','visit');
       detail.id = 'visit-' + visit.id;
@@ -1628,6 +1628,12 @@
 
       const body = el('div','visit-detail');
       addLinks(body,visit.links);
+      const voucher = voucherByVisit[dayForVisit(visit).id + '/' + visit.id];
+      if (voucher && document.body.dataset.tripServer !== 'viewer') {
+        const link = el('a','link voucher-link','바우처 열기');
+        link.href = 'vouchers/index.html#' + voucher;
+        body.append(link);
+      }
       const attached = window.tripSync?.attachNote(dayForVisit(visit),visit,top,body,preview);
       if (!attached) {
         const note = el('div','static-guide');
@@ -1699,6 +1705,7 @@
           navigateDay(target);
           dateButtons[idx + offset].focus({preventScroll:true});
         });
+        control.dataset.dayColor = target.id;
         const copy = el('span','pager-copy');
         copy.append(el('span','pager-label',next ? '다음 날' : '이전 날'),
           el('strong','',target.date + ' (' + target.weekday + ')'));
@@ -1922,8 +1929,8 @@
 
     const dateButtons = days.map(day => {
       const control = button('', 'date', () => navigateDay(day));
-      control.dataset.day = day.id;
-      control.append(el('span','date-dot'), el('span','date-number',day.id), el('span','date-week',day.weekday));
+      control.dataset.day = control.dataset.dayColor = day.id;
+      control.append(el('span','date-number',day.id), el('span','date-week',day.weekday));
       $('dates').append(control);
       return control;
     });
@@ -2147,6 +2154,102 @@
     ]);
     if (!Array.isArray(localLinks)) localLinks = [];
 
+    function bySavedOrder(entries, ids = []) {
+      const order = new Map(ids.map((id,index) => [id,index]));
+      return [...entries].sort((left,right) => (order.get(left.id) ?? Infinity) - (order.get(right.id) ?? Infinity));
+    }
+    function replaceVisibleOrder(allIds, visibleIds) {
+      const visible = new Set(visibleIds);
+      let index = 0;
+      return allIds.map(id => visible.has(id) ? visibleIds[index++] : id);
+    }
+    function focusOrderHandle(list,id) {
+      const row = [...list.children].find(entry => entry.dataset.orderId === id);
+      row?.querySelector('.order-handle')?.focus({preventScroll:true});
+    }
+    function setOrderedRows(list, entries, save) {
+      const ids = entries.map(entry => entry.id);
+      list.replaceChildren(...entries.map(({id,label,row},index) => {
+        row.dataset.orderId = id;
+        const handle = el('button','order-handle');
+        handle.type = 'button';
+        handle.append(svgIcon('grip',18));
+        handle.setAttribute('aria-label',label + ' 순서 변경');
+        handle.setAttribute('aria-haspopup','dialog');
+        handle.disabled = entries.length < 2;
+        row.append(handle);
+        function move(to) {
+          if (to < 0 || to >= ids.length || to === index) return;
+          const next = [...ids];
+          next.splice(index,1);
+          next.splice(to,0,id);
+          save(next,id);
+        }
+        let drag = null;
+        let suppressClick = false;
+        function clearDrag() {
+          list.querySelectorAll('.drop-before,.drop-after').forEach(entry => entry.classList.remove('drop-before','drop-after'));
+          row.classList.remove('order-dragging');
+          drag = null;
+        }
+        handle.addEventListener('pointerdown',event => {
+          if (!event.isPrimary || event.button !== 0 || handle.disabled) return;
+          suppressClick = false;
+          drag = {x:event.clientX,y:event.clientY,to:index};
+          handle.setPointerCapture(event.pointerId);
+        });
+        handle.addEventListener('pointermove',event => {
+          if (!drag || !event.isPrimary) return;
+          if (!suppressClick && Math.hypot(event.clientX - drag.x,event.clientY - drag.y) < 7) return;
+          suppressClick = true;
+          row.classList.add('order-dragging');
+          list.querySelectorAll('.drop-before,.drop-after').forEach(entry => entry.classList.remove('drop-before','drop-after'));
+          const bounds = list.getBoundingClientRect();
+          if (event.clientX < bounds.left - 24 || event.clientX > bounds.right + 24) {
+            drag.to = index;
+            return;
+          }
+          const others = [...list.children].filter(entry => entry !== row);
+          const before = others.findIndex(entry => {
+            const rect = entry.getBoundingClientRect();
+            return event.clientY < (rect.top + rect.bottom) / 2;
+          });
+          drag.to = before < 0 ? others.length : before;
+          if (drag.to !== index) {
+            if (before < 0) others.at(-1)?.classList.add('drop-after');
+            else others[before].classList.add('drop-before');
+          }
+        });
+        handle.addEventListener('pointerup',event => {
+          if (!drag || !event.isPrimary) return;
+          const {to} = drag;
+          clearDrag();
+          if (suppressClick) move(to);
+        });
+        handle.addEventListener('pointercancel',clearDrag);
+        handle.addEventListener('lostpointercapture',clearDrag);
+        handle.addEventListener('keydown',event => {
+          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+          event.preventDefault();
+          move(index + (event.key === 'ArrowUp' ? -1 : 1));
+        });
+        handle.onclick = event => {
+          if (suppressClick && event.detail) return;
+          const dialog = $('reorder-dialog');
+          $('reorder-title').textContent = label + ' 순서 변경';
+          const controls = $('reorder-controls');
+          const up = button('위로','action secondary',() => { dialog.close(); move(index - 1); });
+          const down = button('아래로','action secondary',() => { dialog.close(); move(index + 1); });
+          up.disabled = index === 0;
+          down.disabled = index === ids.length - 1;
+          controls.replaceChildren(up,down);
+          dialog.showModal();
+        };
+        return row;
+      }));
+    }
+
+    const localTaskOrderKey = 'tokyo-dec26-local-task-order';
     function allLocalTasks() {
       return [
         ...taskList.map(([id,title,status,description,links]) => ({id,title,status,description,links,custom:false})),
@@ -2162,9 +2265,10 @@
       $('local-done-count').textContent = count;
     }
     function renderLocalTasks() {
-      $('task-list').replaceChildren();
-      $('local-done-list').replaceChildren();
-      for (const t of allLocalTasks()) {
+      const tasks = bySavedOrder(allLocalTasks(),readLocal(localTaskOrderKey,[]));
+      const pending = [];
+      const completed = [];
+      for (const t of tasks) {
         const row = el('li','task');
         const box = el('input');
         box.type = 'checkbox';
@@ -2174,8 +2278,8 @@
           if (box.checked) checked.add(t.id);
           else checked.delete(t.id);
           saveLocal(checklistKey,[...checked]);
-          $(box.checked ? 'local-done-list' : 'task-list').append(row);
-          updateProgress();
+          renderLocalTasks();
+          $(box.id).focus({preventScroll:true});
         });
         const touch = el('label','task-check');
         touch.htmlFor = box.id;
@@ -2197,7 +2301,14 @@
             renderLocalTasks();
           }));
         }
-        $(box.checked ? 'local-done-list' : 'task-list').append(row);
+        (box.checked ? completed : pending).push({id:t.id,label:t.title,row});
+      }
+      for (const [list,entries] of [[$('task-list'),pending],[$('local-done-list'),completed]]) {
+        setOrderedRows(list,entries,(ids,moved) => {
+          saveLocal(localTaskOrderKey,replaceVisibleOrder(tasks.map(task => task.id),ids));
+          renderLocalTasks();
+          focusOrderHandle(list,moved);
+        });
       }
       updateProgress();
     }
@@ -2228,7 +2339,7 @@
       const list = $('local-memo-list');
       list.replaceChildren();
       $('local-memo-empty').hidden = localMemos.length > 0;
-      for (const m of localMemos) {
+      const rows = localMemos.map(m => {
         const row = el('li','note-row');
         const meta = el('div','note-meta');
         meta.append(el('strong','',m.author || '메모'), el('span','',m.date || ''));
@@ -2238,8 +2349,15 @@
           saveLocal(localMemoKey, localMemos);
           renderLocalMemos();
         }));
-        list.append(row);
-      }
+        return {id:m.id,label:m.text.slice(0,40),row};
+      });
+      setOrderedRows(list,rows,(ids,moved) => {
+        const previous = new Map(localMemos.map(memo => [memo.id,memo]));
+        localMemos = ids.map(id => previous.get(id));
+        saveLocal(localMemoKey,localMemos);
+        renderLocalMemos();
+        focusOrderHandle(list,moved);
+      });
     }
     renderLocalMemos();
     $('add-local-memo').addEventListener('click', () => {
@@ -2268,7 +2386,7 @@
       const ul = $('useful-links');
       ul.replaceChildren();
       $('useful-empty').hidden = localLinks.length > 0;
-      for (const [idx, [title, href]] of localLinks.entries()) {
+      const rows = localLinks.map(([title,href],idx) => {
         const row = el('li','reference-row');
         const anchor = el('a','reference-link');
         anchor.href = href; anchor.target = '_blank'; anchor.rel = 'noopener noreferrer';
@@ -2278,8 +2396,15 @@
           saveLocal(localLinkKey, localLinks);
           renderLocalLinks();
         }));
-        ul.append(row);
-      }
+        return {id:String(idx),label:title,row};
+      });
+      setOrderedRows(ul,rows,(ids,moved) => {
+        const nextPosition = ids.indexOf(moved);
+        localLinks = ids.map(id => localLinks[Number(id)]);
+        saveLocal(localLinkKey,localLinks);
+        renderLocalLinks();
+        focusOrderHandle(ul,String(nextPosition));
+      });
     }
     if (!document.body.dataset.tripServer) {
       const ctrl = $('local-link-controls');
@@ -2328,10 +2453,40 @@
         setTimeout(() => { $('copy-airbnb').textContent = '주소 복사'; }, 1800);
       } catch {}
     });
-    function updateFx(val) {
+    const fxKey = 'tokyo-dec26-jpy-krw';
+    const savedFx = readLocal(fxKey,null);
+    let exchange = Number.isFinite(savedFx?.rate) && savedFx.rate > 0 ? savedFx : {rate:9.2};
+    function updateFx(val = $('fx-jpy').value) {
       const num = Number(val) || 0;
-      $('fx-krw').textContent = '≈ ' + Math.round(num * 9.2).toLocaleString('ko-KR') + '원';
+      $('fx-krw').textContent = '≈ ' + Math.round(num * exchange.rate).toLocaleString('ko-KR') + '원';
     }
+    function showFx(status) {
+      $('fx-rate').textContent = '¥100 ≈ ₩' + (exchange.rate * 100).toLocaleString('ko-KR',{maximumFractionDigits:2});
+      $('fx-status').textContent = [exchange.date ? exchange.date + ' 기준 · Frankfurter' : '기본 예상 환율',status].filter(Boolean).join(' · ');
+      updateFx();
+    }
+    showFx();
+    $('refresh-fx').addEventListener('click',async () => {
+      const control = $('refresh-fx');
+      control.disabled = true;
+      showFx('조회 중');
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(),8000);
+      try {
+        const response = await fetch('https://api.frankfurter.dev/v2/rate/jpy/krw',{signal:controller.signal,cache:'no-store'});
+        if (!response.ok) throw new Error();
+        const {rate,date} = await response.json();
+        if (!Number.isFinite(rate) || rate <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error();
+        exchange = {rate,date};
+        saveLocal(fxKey,exchange);
+        showFx('갱신 완료');
+      } catch {
+        showFx(exchange.date ? '갱신 실패 · 저장된 환율' : '갱신 실패');
+      } finally {
+        clearTimeout(timer);
+        control.disabled = false;
+      }
+    });
     $('fx-jpy').addEventListener('input', e => updateFx(e.target.value));
     document.querySelectorAll('.fx-chip').forEach(btn => {
       btn.addEventListener('click', () => {

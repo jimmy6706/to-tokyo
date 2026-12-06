@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f7fa">
+<meta name="robots" content="noindex, nofollow">
+<title>여행 바우처</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f6f7fa; color: #172030; font: 16px/1.45 system-ui, sans-serif; }
+  main { max-width: 620px; margin: auto; padding: max(18px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
+  h1, p { margin: 0; }
+  h1 { font-size: 1.55rem; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .status, .hint { font-size: .82rem; color: #526078; }
+  .status { margin-top: 5px; }
+  #cards { margin-top: 18px; }
+  details { background: white; border: 1px solid #dce3ed; border-radius: 12px; margin-bottom: 10px; }
+  summary { display: flex; align-items: center; gap: 8px; padding: 11px 13px; min-height: 54px; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary h2 { flex: 1; font-size: 1rem; margin: 0; }
+  summary::after { content: '⌄'; color: #526078; }
+  details[open] summary::after { transform: rotate(180deg); }
+  article { padding: 12px; display: grid; gap: 8px; border-top: 1px solid #e4e8ef; }
+  .value { background: #edf3fc; border-radius: 8px; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 690; font-variant-numeric: tabular-nums; }
+  .memo { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .photo-list { display: flex; flex-wrap: wrap; gap: 8px; }
+  .photo { background: white; padding: 4px; border: 1px solid #dce3ed; border-radius: 8px; cursor: zoom-in; }
+  .photo img { display: block; width: 84px; height: 84px; object-fit: contain; }
+  dialog { width: min(560px, calc(100% - 20px)); max-height: 94dvh; padding: 12px; border: 1px solid #dce3ed; border-radius: 12px; }
+  dialog::backdrop { background: #172030ae; }
+  #large-photo { display: block; width: 100%; max-height: 77dvh; object-fit: contain; margin-top: 8px; }
+  form { display: grid; gap: 8px; }
+  form > label { display: grid; gap: 4px; font-weight: 650; }
+  textarea, input, button { font: inherit; }
+  textarea { width: 100%; padding: 6px; border: 1px solid #9eaec2; border-radius: 8px; resize: vertical; }
+  .action { display: inline-flex; width: fit-content; align-items: center; min-height: 42px; padding: 6px 11px; border: 1px solid #cbd8ee; border-radius: 8px; background: #edf3fc; color: #254178; font-weight: 700; text-decoration: none; cursor: pointer; }
+  .action:disabled { opacity: .6; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .files { display: grid; gap: 4px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>여행 바우처</h1><a class="action" href="../index.html">일정</a></header>
+  <p class="hint">예약번호와 파일은 이 기기의 브라우저에만 저장돼요.</p>
+  <p class="status" id="offline-status" role="status"></p>
+  <div id="cards"></div>
+</main>
+<dialog id="preview" aria-label="바우처 이미지">
+  <form method="dialog"><button class="action">닫기</button></form>
+  <img id="large-photo" alt="">
+</dialog>
+<script>
+(() => {
+  'use strict';
+  const cards = [
+    {id:'kirin', title:'기린 맥주공장', date:'12/17 · 10:20', label:'예약 확인 번호'},
+    {id:'skyliner-in', title:'스카이라이너 · 우에노행', date:'12/16', label:'예약번호'},
+    {id:'airbnb', title:'에어비앤비 체크인', date:'12/17 · 21:00까지', label:'체크인 코드'},
+    {id:'skyliner-out', title:'스카이라이너 119호', date:'12/20 · 08:25', label:'예약번호'}
+  ];
+  const $ = id => document.getElementById(id);
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+  function action(text, click) {
+    const button = element('button',text,'action');
+    button.type = 'button';
+    button.onclick = click;
+    return button;
+  }
+  const database = new Promise((resolve,reject) => {
+    const request = indexedDB.open('tokyo-dec26-vouchers',1);
+    request.onupgradeneeded = () => request.result.createObjectStore('cards');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => resolve(request.result);
+  });
+  async function read(id) {
+    const db = await database;
+    return new Promise((resolve,reject) => {
+      const request = db.transaction('cards').objectStore('cards').get(id);
+      request.onsuccess = () => resolve(request.result || {code:'',memo:'',files:[],rev:0});
+      request.onerror = () => reject(request.error);
+    });
+  }
+  async function save(id, entry) {
+    const db = await database;
+    return new Promise((resolve,reject) => {
+      const transaction = db.transaction('cards','readwrite');
+      const store = transaction.objectStore('cards');
+      const previous = store.get(id);
+      let conflict = false;
+      previous.onsuccess = () => {
+        if ((previous.result?.rev || 0) !== entry.rev) {
+          conflict = true;
+          transaction.abort();
+          return;
+        }
+        store.put({...entry,rev:entry.rev + 1},id);
+      };
+      transaction.oncomplete = resolve;
+      transaction.onabort = () => reject(new Error(conflict ? '다른 탭에서 수정했어요. 페이지를 다시 열어 주세요.' : '저장 공간 또는 브라우저 설정을 확인해 주세요.'));
+    });
+  }
+  function edit(card, entry, article, refresh) {
+    const form = element('form');
+    const labels = [['code',card.label,300],['memo','메모',1500]];
+    for (const [name,title,max] of labels) {
+      const label = element('label',title);
+      const input = element('textarea');
+      input.name = name;
+      input.rows = name === 'code' ? 2 : 3;
+      input.maxLength = max;
+      input.value = entry[name];
+      label.append(input);
+      form.append(label);
+    }
+    const kept = element('div',null,'files');
+    for (const [index,file] of entry.files.entries()) {
+      const label = element('label',file.name + ' 보관');
+      const checkbox = element('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = true;
+      checkbox.name = 'keep';
+      checkbox.value = index;
+      label.prepend(checkbox,' ');
+      kept.append(label);
+    }
+    const label = element('label','QR·바코드 이미지 추가');
+    const fileInput = element('input');
+    fileInput.type = 'file';
+    fileInput.accept = 'image/png,image/jpeg,image/webp';
+    fileInput.multiple = true;
+    label.append(fileInput);
+    const submit = element('button','저장','action');
+    submit.type = 'submit';
+    const cancel = action('취소',refresh);
+    const controls = element('div',null,'actions');
+    controls.append(submit,cancel);
+    const status = element('p',null,'status');
+    status.setAttribute('role','status');
+    form.append(kept,label,element('p','PNG, JPG, WebP · 파일당 10 MB','hint'),controls,status);
+    form.onsubmit = async event => {
+      event.preventDefault();
+      const data = new FormData(form);
+      const newFiles = [...fileInput.files];
+      if (newFiles.some(file => !['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 10_000_000)) {
+        status.textContent = 'PNG, JPG, WebP 파일을 10 MB 이하로 선택해 주세요.';
+        return;
+      }
+      submit.disabled = cancel.disabled = true;
+      try {
+        const files = [...data.getAll('keep').map(index => entry.files[index]),...newFiles];
+        await save(card.id,{code:data.get('code').trim(),memo:data.get('memo').trim(),files,rev:entry.rev});
+        await refresh();
+      } catch (error) {
+        status.textContent = error.message;
+        submit.disabled = cancel.disabled = false;
+      }
+    };
+    article.replaceChildren(form);
+    form.elements.code.focus();
+  }
+  for (const card of cards) {
+    const details = element('details');
+    details.id = card.id;
+    const summary = element('summary');
+    const caption = element('span',card.date,'hint');
+    summary.append(element('h2',card.title),caption);
+    const article = element('article');
+    details.append(summary,article);
+    $('cards').append(details);
+    let urls = [];
+    async function refresh() {
+      try {
+        const entry = await read(card.id);
+        for (const url of urls) URL.revokeObjectURL(url);
+        urls = [];
+        const stored = entry.code || entry.memo || entry.files.length;
+        caption.textContent = card.date + (stored ? ' · 저장됨' : '');
+        article.replaceChildren();
+        if (entry.code) article.append(element('p',card.label,'hint'),element('p',entry.code,'value'));
+        if (entry.memo) article.append(element('p',entry.memo,'memo'));
+        const gallery = element('div',null,'photo-list');
+        for (const [index,file] of entry.files.entries()) {
+          const url = URL.createObjectURL(file);
+          urls.push(url);
+          const title = card.title + ' QR·바코드 이미지 ' + (index + 1);
+          const thumb = action('',() => {
+            $('large-photo').src = url;
+            $('large-photo').alt = title;
+            $('preview').showModal();
+          });
+          thumb.className = 'photo';
+          thumb.setAttribute('aria-label',title + ' 확대');
+          const image = element('img');
+          image.src = url;
+          image.alt = '';
+          thumb.append(image);
+          gallery.append(thumb);
+        }
+        if (entry.files.length) article.append(gallery);
+        article.append(action(stored ? '바우처 수정' : '바우처 입력',() => edit(card,entry,article,refresh)));
+      } catch {
+        article.replaceChildren(element('p','브라우저 저장소를 열 수 없어요.','status'));
+      }
+    }
+    refresh();
+  }
+  function openLinkedCard() {
+    const card = cards.find(card => '#' + card.id === location.hash);
+    if (!card) return;
+    $(card.id).open = true;
+    $(card.id).scrollIntoView({block:'nearest'});
+  }
+  openLinkedCard();
+  window.addEventListener('hashchange',openLinkedCard);
+  const status = $('offline-status');
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    status.textContent = '오프라인 열기 준비 중';
+    navigator.serviceWorker.register('./sw.js')
+      .then(() => navigator.serviceWorker.ready)
+      .then(() => { status.textContent = '오프라인에서 다시 열 수 있어요. 이 페이지를 즐겨찾기에 저장해 두세요.'; })
+      .catch(() => { status.textContent = '오프라인 준비를 마치지 못했어요. 연결이 있을 때 이 페이지를 다시 열어 주세요.'; });
+  } else {
+    status.textContent = location.protocol === 'file:' ? '이 HTML 파일을 인터넷 없이 다시 열 수 있어요.' : '이 주소에서 오프라인 준비를 지원하지 않아요.';
+  }
+})();
+</script>
+</body>
+</html>

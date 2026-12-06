@@ -199,3 +199,35 @@ dialog.trip-participant {
 .store-preset-btn:hover { background: var(--sky); color: var(--blue); }
 #shop-dialog .trip-form { background: transparent; padding: 0; border: 0; }
 #shop-dialog .trip-form :is(input,select,textarea) { font-size: .95rem; }
+
+[data-trip-server="viewer"] #open-vouchers { display: none; }
+
+#reorder-controls { margin-top: 10px; }
+.order-handle {
+  display: grid; place-items: center; width: 32px; min-height: 40px; padding: 0;
+  color: var(--muted); background: transparent; border: 0; border-radius: 7px;
+  cursor: grab; touch-action: none; user-select: none;
+}
+.order-handle:active { cursor: grabbing; }
+.order-handle:hover, .order-handle:focus-visible { background: var(--sky); }
+.task[data-order-id] { grid-template-columns: 32px 30px minmax(0,1fr) auto; }
+#prep-view .pack-row[data-order-id] { grid-template-columns: 32px 24px minmax(0,1fr) 32px; }
+#useful .reference-row[data-order-id] { grid-template-columns: 32px minmax(0,1fr) auto; }
+#prep-view .note-row[data-order-id] { grid-template-columns: 32px minmax(0,1fr) auto; }
+[data-order-id] > .order-handle { grid-column: 1; grid-row: 1; }
+.task[data-order-id] > .task-check { grid-column: 2; grid-row: 1; width: 30px; }
+.task[data-order-id] > div { grid-column: 3; grid-row: 1; }
+.task[data-order-id] > .trip-text { grid-column: 4; grid-row: 1; }
+.pack-row[data-order-id] > .pack-check { grid-column: 2; grid-row: 1; }
+.pack-row[data-order-id] > .pack-copy { grid-column: 3; grid-row: 1; }
+.pack-row[data-order-id] > .row-menu { grid-column: 4; grid-row: 1; }
+.reference-row[data-order-id] > .reference-link { grid-column: 2; grid-row: 1; }
+.reference-row[data-order-id] > :is(.row-menu,.trip-text) { grid-column: 3; grid-row: 1; }
+.note-row[data-order-id] > :is(.note-meta,.note-text) { grid-column: 2; }
+.note-row[data-order-id] > .order-handle { grid-row: 1 / span 2; }
+.note-row[data-order-id] > .note-meta { grid-row: 1; }
+.note-row[data-order-id] > .note-text { grid-row: 2; }
+.note-row[data-order-id] > :is(.row-menu,.trip-text) { grid-column: 3; grid-row: 1 / span 2; }
+.order-dragging { opacity: .58; }
+.drop-before { box-shadow: inset 0 2px var(--blue); }
+.drop-after { box-shadow: inset 0 -2px var(--blue); }
