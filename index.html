@@ -366,6 +366,7 @@
     }
   </style>
   <link rel="stylesheet" href="stage2.css">
+  <script src="trip-planner.js" defer></script>
   <script src="stage2.js" defer></script>
 </head>
 <body>
@@ -386,8 +387,18 @@
         </header>
         <p class="day-cue" id="day-cue"></p>
         <p class="below-note" id="day-note"></p>
+        <section id="day-weather" aria-label="날씨와 해 뜨고 지는 시각"></section>
+        <div class="day-actions"><button type="button" class="action secondary" id="open-meals">여행 전체 밥만 보기</button><button type="button" class="action secondary" id="day-map">동선 지도</button></div>
       </div>
       <div class="schedule" id="schedule"></div>
+    </section>
+    <section id="shopping-view" aria-labelledby="shopping-title" hidden>
+      <div class="trip-heading"><h1 id="shopping-title" tabindex="-1">쇼핑 리스트</h1><button class="action" id="add-product" type="button">＋ 품목 추가</button></div>
+      <p id="shop-storage" class="trip-quiet"></p>
+      <div class="shop-toolbar"><label>사람<select id="shop-person"><option value="">전체</option></select></label>
+      <label>품목 검색<input id="shop-search" type="search" placeholder="상품명 · 매장 · 바코드"></label></div>
+      <div class="trip-heading"><p id="shop-count" role="status"></p><button type="button" class="trip-text" id="add-store-note">＋ 매장 메모</button></div>
+      <div id="store-list"></div>
     </section>
     <section id="prep-view" aria-labelledby="prep-title" hidden>
       <h1 id="prep-title" tabindex="-1">공유 노트</h1>
@@ -435,7 +446,7 @@
         <summary>예약 · 항공 · 숙소 <span class="chevron" aria-hidden="true"></span></summary>
         <ul class="info-list" id="booking-list"></ul>
       </details>
-      <p class="below-note">일정 업데이트 · 2026.11.18</p>
+      <p class="below-note">일정 업데이트 · 2026.12.06</p>
     </section>
     <section id="transport-view" aria-labelledby="transport-title" hidden>
       <h1 id="transport-title" tabindex="-1">교통</h1>
@@ -454,11 +465,14 @@
   <nav class="dock" aria-label="주요 메뉴">
     <div class="dock-items" id="dock">
       <button type="button" data-view="schedule"><span data-icon="calendar"></span>일정</button>
+      <button type="button" data-view="shopping"><span aria-hidden="true">🛍️</span>쇼핑</button>
       <button type="button" data-view="transport"><span data-icon="train"></span>교통</button>
       <button type="button" data-view="prep"><span data-icon="bag"></span>공유 노트</button>
       <button type="button" data-view="info"><span data-icon="info"></span>여행 정보</button>
     </div>
   </nav>
+  <dialog id="meal-dialog" aria-labelledby="meal-heading"><div class="dialog-head"><h2 id="meal-heading">여행 전체 식사</h2><form method="dialog"><button class="action secondary">닫기</button></form></div><div id="meal-list"></div></dialog>
+  <dialog id="shop-dialog" aria-labelledby="shop-dialog-title"><div class="dialog-head"><h2 id="shop-dialog-title"></h2><form method="dialog"><button class="action secondary">닫기</button></form></div><div id="shop-dialog-body"></div></dialog>
   <dialog id="profile" aria-labelledby="profile-title">
     <div class="dialog-head"><h2 id="profile-title">일행 캐릭터</h2><form method="dialog"><button class="action secondary" autofocus>닫기</button></form></div>
     <div class="crew-picker" id="crew-picker" aria-label="일행 선택"></div>
@@ -534,7 +548,10 @@
       hay: 'HAY TOKYO GYRE B1F 表参道', takeshita: '竹下通り 原宿', harajuku: 'JR 原宿駅',
       shinjuku: 'JR 新宿駅 西口', tocho: '東京都庁第一本庁舎 南展望室', tochoPlaza: '東京都庁 都民広場',
       omoide: '新宿西口 思い出横丁', godzilla: 'ゴジラヘッド 新宿 歌舞伎町 ホテルグレイスリー新宿',
-      goldenGai: '新宿ゴールデン街'
+      goldenGai: '新宿ゴールデン街',
+      tokyoStation:'東京駅 丸の内', marunouchi:'丸の内仲通り 東京', marronnier:'マロニエゲート銀座2',
+      uniqlo:'ユニクロ 銀座店', ginzaStation:'東京メトロ 銀座駅', keyaki:'六本木けやき坂通り',
+      tameike:'溜池山王駅', blueCave:'青の洞窟 SHIBUYA 代々木公園ケヤキ並木', donki:'ドン・キホーテ 新宿東南口店'
     };
     function mapUrl(place) {
       return 'https://www.google.com/maps/search/?' + new URLSearchParams({api:'1', query:places[place]});
@@ -551,7 +568,7 @@
       metro: ['🚇', '지하철'], walk: ['🚶', '도보']
     };
     const activityTypes = {
-      flight: ['✈️', '항공편'], airport: ['🛫', '공항'], lodging: ['🛏️', '숙소'],
+      transit: ['🚆','이동'], flight: ['✈️', '항공편'], airport: ['🛫', '공항'], lodging: ['🛏️', '숙소'],
       tour: ['🍺', '견학·시음'], lunch: ['🍴', '점심', 'meal'], dinner: ['🍽️', '저녁', 'meal'],
       snack: ['🍡', '간식', 'meal'], cafe: ['☕', '카페', 'meal'], walk: ['🌿', '산책'],
       market: ['🎄', '크리스마스 마켓'], shop: ['🛍️', '쇼핑'], show: ['✨', '야경·조명'],
@@ -568,7 +585,6 @@
         links:[route(origin, destination, mode === 'walk' ? 'walking' : 'transit'), ...links]
       };
     }
-    const estimates = {status:'유동'};
     const airbnbAccess = '에어비앤비 · JR 다바타역 남쪽 출구에서 도보 약 7분';
     const luggageAccess = '캐리어가 있으면 엘리베이터가 있는 북쪽 출구를 이용해요.';
     const stayName = '스마트 스테이 시즈쿠 우에노역 앞';
@@ -580,187 +596,93 @@
       rs248: {who:'필규·유선·인혜', airline:'에어서울', code:'RS248', time:'11:25–14:05',
         schedule:'11:25 나리타 T1 → 14:05 인천 T2', origin:'nrtSouth', destination:'icn', arrival:'인천 T2 지도', source:urls.airSeoul}
     };
-    function flightCard(flight) {
-      return stop(flight.time, 'flight', flight.origin, flight.airline + ' ' + flight.code + ' · ' + flight.who,
-        flight.schedule, {flight, status:'예약 완료', mapLabel:'출발 터미널 지도', links:[map(flight.destination, flight.arrival)]});
-    }
     const returnTrain = '스카이라이너 119호 · 닛포리 08:25 출발 → 나리타공항역 09:09 도착';
     const taskList = [
-      ['yoko-dinner','요코하마 저녁식당 정하기','미정','12/17(목) 차이나타운에서 저녁. 세 명이 함께 갈 식당을 정해요.'],
-      ['airbnb-store','에어비앤비 근처 마트·편의점 찾아보기','미정','장 볼 곳과 늦게까지 여는 곳을 확인해요.'],
-      ['saturday-option','토요일 오전 선택 일정 정하기','유동','스타벅스 뒤 미야시타파크 전 다이칸야마 츠타야 T-SITE 또는 토요일에 못 간 곳 한 군데. 미야시타파크는 점심 전에 들러요.', [map('daikanyama','T-SITE 지도')]],
-      ['shopping-time','쇼핑 장소와 시간 정하기','미정','금요일 긴자 또는 토요일 시부야·오모테산도. 사고 싶은 품목과 매장을 정해요.']
+      ['shinjuku-dinner','신주쿠 저녁 식당 정하기','미정','토요일 저녁 식당을 정하면 신주쿠 저녁 식사 카드의 메모에 적어요.'],
+      ['airbnb-store','숙소 근처 장보기','유동','목요일 체크인 후 마루에츠, 세이조 이시이 또는 편의점에 들러요.'],
+      ['return-ticket','스카이라이너 119호 사전 발권','예정','토요일 귀가 후 일요일 08:25 닛포리 출발편을 준비해요.'],
+      ['shopping-time','쇼핑 품목 정리','예정','쇼핑 탭에서 사람별로 품목과 매장을 기록해요.']
     ];
     const dayList = [
-      {id:'16', date:'12/16', weekday:'수', title:'일본 도착', area:'capsule', note:'각자 인천과 김포에서 출발해 우에노에서 합류·숙박해요. 항공편은 공개 운항 시간표 기준이에요.', events:[
+      {id:'16', date:'12/16', weekday:'수', title:'우에노에서 만나요', area:'capsule',
+        note:'필규·유선은 나리타, 인혜는 하네다에 도착해 우에노 시즈쿠에서 합류해요.', events:[
         {group:'필규·유선'},
-        flightCard(flights.rs267),
-        move('nrt','keiseiUeno','train','스카이라이너 약 45분','나리타 T1 → 게이세이우에노역',
-          '입국과 짐 수령을 마치고 탑승해요. 스카이라이너는 지정석 특급권이 필요해요.', {status:'유동', links:[['공식 시간표', urls.skylinerTimes]]}),
-        move('keiseiUeno','capsule','walk','약 3~5분','게이세이우에노역 → 시즈쿠'),
-        stop('밤','lodging','capsule',stayName,stayName, {status:'유동'}),
+        stop('19:00','flight','nrt','나리타 T1 도착',flights.rs267.schedule + ' · 필규·유선. 입국 후 스카이라이너 지정석을 이용해요.',
+          {flight:flights.rs267,links:[['공식 시간표',urls.skylinerTimes]]}),
+        move('nrt','keiseiUeno','train','스카이라이너','나리타 T1 → 게이세이우에노역'),
+        stop('도착 후','lodging','capsule','시즈쿠 체크인','게이세이우에노역에서 숙소까지 걸어가요.',{links:[route('keiseiUeno','capsule','walking')]}),
         {group:'인혜'},
-        flightCard(flights.ke2105),
-        move('hnd','capsule','trainWalk','약 45~60분','하네다 T3 → 우에노 → 시즈쿠',
-          '게이큐에서 시나가와역 JR로 환승해요. 입국과 짐 수령 뒤 출발하고, 늦으면 막차를 확인해요.', estimates),
-        stop('밤','lodging','capsule',stayName,stayName,
-          {status:'유동', links:[['호텔 안내',urls.shizuku]]})
+        stop('21:35','flight','hnd','하네다 T3 도착',flights.ke2105.schedule + ' · 인혜. 게이큐로 시나가와역에 간 뒤 JR로 환승해요.',{flight:flights.ke2105}),
+        move('hnd','capsule','trainWalk','게이큐 · JR','하네다 T3 → 시나가와 → 우에노'),
+        stop('도착 후','lodging','capsule','시즈쿠 체크인','늦은 시간에 도착하므로 막차와 프런트 연락 시간을 확인해요.',{links:[['호텔 안내',urls.shizuku]]})
       ]},
-      {id:'17', date:'12/17', weekday:'목', title:'요코하마', area:'kirin',
-        note:'08:50 전후 우에노 출발 · 10:00 기린 공장 도착 목표. 저녁에는 우에노에서 짐을 찾아 에어비앤비에 체크인해요.', events:[
-        stop('08:30 전후 · 10:00까지','lodging','capsule',stayName + ' 체크아웃',
-          '체크아웃 당일 프런트에 캐리어를 맡길 수 있어요.',
-          {status:'유동', links:[['짐 보관 안내', urls.shizuku]]}),
-        move('capsule','kirin','trainWalk','약 55~65분','시즈쿠 → 우에노역 → 신코야스역 → 기린',
-          '08:50 전후 출발. JR 게이힌도호쿠선으로 신코야스역까지 간 뒤 공장까지 약 20분 걸어요.',
-          {links:[route('ueno','shinkoyasu','transit','JR 구간'),route('shinkoyasu','kirin','walking','역 → 공장')] }),
-        stop('10:00 도착 목표 · 10:20–11:50','tour','kirin','기린 맥주 요코하마 공장',
-          'KIRIN ICHIBAN 맛 체험과 시음이 포함돼요.',
-          {status:'예약 완료', links:[['견학 안내', urls.kirin]]}),
-        move('kirin','araiya','trainWalk','약 45~60분','기린 → 신코야스역 → 간나이역 → 아라이야',
-          'JR 간나이역에서 식당까지 약 7분 걸어요.', {links:[
-            route('kirin','shinkoyasu','walking','공장 → 역'), route('shinkoyasu','kannai','transit','JR 구간'),
-            route('kannai','araiya','walking','역 → 아라이야')
-          ]}),
-        stop('12:40–13:00 도착 목표','lunch','araiya','아라이야 만국교점',
-          '개화규나베 세트는 현장에서 확인해요. 소고기 전골 정식(牛鍋御膳)도 후보예요.',
-          {status:'유동', links:[['공식 메뉴', urls.araiya]]}),
-        move('araiya','bankoku','walk','약 5분','아라이야 → 만국교'),
-        stop('14:20 전후','walk','bankoku','만국교','다리에서 항구를 바라보고 신코 쪽으로 걸어요.', estimates),
-        move('bankoku','redbrick','walk','약 10분','만국교 → 아카렌가'),
-        stop('15:20–16:05','market','redbrick','아카렌가 창고 2호관',
-          '크리스마스 마켓 운영 시간은 11:00~22:00예요.',
-          {status:'유동', links:[['마켓 안내', urls.market]]}),
-        move('redbrick','zonohana','walk','약 10분','아카렌가 → 조노하나 공원'),
-        stop('16:15 전후','walk','zonohana','조노하나 공원','해안 산책. 점심이 늦어지면 지나가며 봐요.', estimates),
-        move('zonohana','osanbashi','walk','약 10~15분','조노하나 공원 → 오산바시'),
-        stop('16:30 전후–17:15','show','osanbashi','오산바시 야외 데크',
-          '야외 데크에서 항구 일몰과 요루노요를 봐요.',
-          {status:'유동', links:[['공연 시간', urls.yorunoyo]]}),
-        move('osanbashi','yamashita','walk','약 15분','오산바시 → 야마시타공원'),
-        stop('17:30–18:15','show','yamashita','야마시타공원','', estimates),
-        move('yamashita','choyomon','walk','약 10분','야마시타공원 → 차이나타운 동문'),
-        stop('18:30 산책 · 19:00 저녁','dinner','chinatown','요코하마 차이나타운 저녁',
-          '', {status:'식당 미정', links:[map('choyomon','조요몬 지도')]}),
-        move('chinatown','ishikawacho','walk','약 10분','차이나타운 → 이시카와초역'),
-        move('ishikawacho','capsule','trainWalk','약 1시간','요코하마 → 우에노 시즈쿠',
-          '20:30 전후 이시카와초역 출발. JR 네기시선·게이힌도호쿠선으로 우에노까지 이동해요.', estimates),
-        stop('21:30 전후','lodging','capsule','시즈쿠에서 캐리어 픽업','', estimates),
-        move('capsule','tabataNorth','trainWalk','역까지 약 20~25분','시즈쿠 → 다바타역',
-          '우에노역에서 JR로 이동해요. ' + luggageAccess),
-        stop('밤 · 16:00부터 체크인','lodging','tabataSouth','에어비앤비 체크인',airbnbAccess.split(' · ')[1] + '. 북쪽 출구에 엘리베이터가 있어요.',
-          {status:'유동', mapLabel:'남쪽 출구 지도', links:[map('tabataNorth','북쪽 출구 지도')]})
+      {id:'17', date:'12/17', weekday:'목', title:'요코하마와 도쿄역', area:'kirin',
+        note:'요코하마에서 점심과 마켓을 즐긴 뒤 도쿄역 야경을 봐요. 다바타 숙소 체크인은 21:00까지예요.', events:[
+        stop('08:30','lodging','capsule','시즈쿠 체크아웃','캐리어를 프런트에 맡기고 저녁 수령 시각을 확인해요.',{links:[['짐 보관 안내',urls.shizuku]]}),
+        stop('08:50','transit','ueno','우에노 출발','JR 신코야스역을 거쳐 기린맥주공장으로 가요.',{links:[route('ueno','kirin','transit')]}),
+        stop('10:20','tour','kirin','기린맥주공장 투어','견학·시음 포함 90분. 11:50 종료 예정이에요.',{status:'예약 완료',links:[['견학 안내',urls.kirin]]}),
+        move('kirin','araiya','trainWalk','약 45~60분','기린 → 신코야스역 → 간나이역 → 아라이야'),
+        stop('12:40–12:50','lunch','araiya','아라이야 만국교점','이 시간에 도착하는 게 목표예요. 11:00 오픈, 점심 주문 마감 14:00. 정식은 예약할 수 있어 현장 대기가 있을 수 있어요.',{links:[['공식 메뉴',urls.araiya]]}),
+        stop('점심 후','walk','bankoku','만국교','다리를 건너 아카렌가 파크 방향으로 걸어요.'),
+        stop('오후','market','redbrick','아카렌가 파크','크리스마스 마켓은 11:00 오픈. 낮에 둘러보며 입장료가 있어요.',{links:[['마켓 안내',urls.market]]}),
+        stop('16:00 전후','transit','tokyoStation','도쿄 복귀','요코하마에서 돌아와 도쿄역에 바로 내려요.',{links:[route('redbrick','tokyoStation','transit')]}),
+        stop('복귀 후','show','marunouchi','마루노우치 일루미네이션','도쿄역 앞에서 16:00부터 점등해요.'),
+        stop('저녁','visit','shinMaru','신마루빌딩','7층에서 도쿄역 야경을 봐요. 23:00까지 운영해요.'),
+        stop('선택','shop','radio','아키하바라','20:00 마감. 캐리어 수령과 21:00 체크인에 맞춰 들러요.',{optional:true,stores:['아키하바라 라디오회관']}),
+        stop('저녁','lodging','capsule','시즈쿠 캐리어 픽업','프런트에서 짐을 찾고 다바타역으로 가요.'),
+        move('capsule','tabataNorth','trainWalk','JR','우에노 → 다바타역 북쪽 출구'),
+        stop('21:00까지','lodging','airbnb','에어비앤비 체크인','숙소에서 21:00까지 체크인을 요청했어요. 다바타역 북쪽 출구 엘리베이터를 이용해요.',{visitId:'tabataSouth',links:[route('tabataNorth','airbnb','walking')]}),
+        stop('체크인 후','shop','tabataNorth','마트·편의점 장보기','마루에츠는 24:00까지, 세이조 이시이는 22:00까지. 로손·패밀리마트는 24시간이에요.',{stores:['마루에츠','세이조 이시이','로손','패밀리마트'],mapLabel:'다바타역 지도'})
       ]},
-      {id:'18', date:'12/18', weekday:'금', title:'도쿄 동쪽·긴자', area:'asakusa',
-        note:'센소지 → 아키하바라 → 고쿄 외원 → 긴자 → 크리스마스 마켓 → 도쿄타워.', events:[
-        stop('08:00','lodging','tabataSouth','에어비앤비 출발','', {mapLabel:'남쪽 출구 지도'}),
-        move('tabataSouth','asakusa','trainWalk','전체 약 30~40분','에어비앤비 → 다바타역 → 센소지',
-          '다바타역까지 도보 약 7분. JR로 우에노에 간 뒤 긴자선 아사쿠사역에서 걸어요.', {fromStay:'센소지'}),
-        stop('08:30 도착 목표','visit','asakusa','센소지','가미나리몬·본당·오층탑을 차례로 봐요.', estimates),
-        stop('09:00쯤','market','asakusa','센소지 연말 장터 둘째 날','행사 기간은 12/17~19예요.',
-          {status:'유동', links:[['다이토구 행사 안내', urls.hagoita]], activityLabel:'연말 장터'}),
-        move('asakusa','nakamise','walk','약 3~5분','센소지 경내 → 나카미세도리'),
-        stop('09:00 이후 · 09:25~09:30 출발','snack','nakamise','나카미세도리',
-          '기비당고나 튀김만주 한 가지. 문을 연 곳에 들러요.',
-          {status:'유동', links:[map('kibi','기비당고 지도'), map('manju','튀김만주 지도')]}),
-        move('nakamise','radio','metro','약 25~30분','아사쿠사 → 스에히로초역 → 라디오회관',
-          '긴자선 스에히로초역에서 내려 전자상가 거리를 지나 걸어요.', {links:[route('suehirocho','radio','walking','역 → 라디오회관')]}),
-        stop('10:00–11:00','shop','radio','아키하바라 라디오회관','관심 있는 층 위주로 보고 전자상가 거리를 잠깐 걸어요.', estimates),
-        move('radio','imperial','trainWalk','약 25~35분','아키하바라 → 고쿄 외원',
-          'JR로 도쿄역에 간 뒤 마루노우치 방면에서 니주바시까지 걸어요.'),
-        stop('11:30–12:20쯤','walk','imperial','고쿄 외원 · 니주바시',
-          '', {status:'유동', links:[['동쪽 정원 휴원 안내', urls.imperial]]}),
-        move('imperial','shinMaru','walk','약 15~20분','고쿄 외원 → 신마루빌딩', '시간이 맞을 때 들르는 구간이에요.', estimates),
-        stop('12:20 이후 · 15~20분','visit','shinMaru','신마루빌딩 7층 테라스','도쿄역 붉은 벽돌 역사를 내려다볼 수 있어요.', estimates),
-        move('shinMaru','imakatsu','metro','약 20~30분','마루노우치 → 긴자 점심',
-          '도쿄역에서 마루노우치선. 테라스를 생략하면 고쿄 외원에서 바로 출발해요.',
-          {links:[route('imperial','imakatsu','walking','외원 → 이마카츠 도보'), route('shinMaru','ishii','transit','멘야 이시이 대안')]}),
-        stop('13:00쯤–15:35','lunch','imakatsu','긴자 · 점심·쇼핑·카페',
-          '식당 대기가 길면 쇼핑·카페 후보를 줄여요.',
-          {status:'유동', mapLabel:'이마카츠 지도', spots:[
-            {title:'🍴 멘야 이시이 긴자점', note:'이마카츠에서 도보 약 10분', links:[map('ishii'),route('imakatsu','ishii','walking')]},
-            {title:'🛍️ 무인양품 긴자', note:'점심 뒤 도보 약 10분', links:[map('muji'),route('imakatsu','muji','walking'),route('ishii','muji','walking','이시이에서 길찾기')]},
-            {title:'📍 애플 긴자', note:'무인양품에서 도보 약 3분', links:[map('apple'),route('muji','apple','walking')]},
-            {title:'📍 메종 에르메스', note:'애플에서 도보 약 5분', links:[map('hermes'),route('apple','hermes','walking')]},
-            {title:'📚 긴자 츠타야', note:'에르메스에서 도보 약 5~8분 · GINZA SIX 6층', links:[map('ginzaTsutaya'),route('hermes','ginzaTsutaya','walking')]},
-            {title:'☕ 웨스트 긴자 본점', note:'츠타야에서 도보 약 8~10분', links:[map('west'),route('ginzaTsutaya','west','walking')]},
-            {title:'📍 소니파크', note:'여유가 있을 때 · 웨스트에서 도보 약 7분', links:[map('sony'),route('west','sony','walking')]}
-          ]}),
-        move('west','azabudai','metro','약 20~25분','긴자 → 가미야초역 5번 출구 → 아자부다이힐스',
-          '긴자역에서 히비야선 이용. 가미야초역 5번 출구는 아자부다이힐스와 연결돼요.',
-          {links:[route('kamiyacho','azabudai','walking','5번 출구 → 광장'),route('sony','azabudai','transit','소니파크에서 길찾기')]}),
-        stop('15:55–16:45','market','azabudai','아자부다이힐스',
-          '마켓 운영 기간은 11/21~12/25, 시간은 11:00~21:00예요.', {status:'유동', links:[['마켓 공식 안내',urls.azabudai]]}),
-        move('azabudai','roppongi','walk','약 15~20분','아자부다이힐스 → 롯폰기힐스'),
-        stop('17:10–18:10','market','roppongi','롯폰기힐스 오야네 플라자','크리스마스 마켓 11/21~12/25, 11:00~21:00.',
-          {status:'유동', links:[['마켓 공식 안내',urls.roppongi]]}),
-        move('roppongi','tsujihan','walk','약 20~25분','롯폰기힐스 → 아크힐스'),
-        stop('18:40–19:00 도착 목표','dinner','tsujihan','츠지한 아크힐스점',
-          '대표 메뉴는 해산물 덮밥이에요.', {status:'유동', links:[['매장 안내',urls.tsujihan]]}),
-        move('tsujihan','tower','walk','약 20~25분','아크힐스 → 도쿄타워', '저녁 대기 시간에 따라 출발이 달라져요.', estimates),
-        stop('20:30쯤','show','tower','도쿄타워 외관 야경','타워 외관을 구경하고 사진을 찍어요.', estimates),
-        move('tower','hamamatsucho','walk','약 15~20분','도쿄타워 → 하마마쓰초역'),
-        move('hamamatsucho','tabataSouth','train','약 25분','하마마쓰초역 → 다바타역','JR로 돌아와 남쪽 출구에서 걸어요.'),
-        stop('밤','lodging','tabataSouth','에어비앤비 복귀','',{status:'유동', mapLabel:'남쪽 출구 지도'})
+      {id:'18', date:'12/18', weekday:'금', title:'아사쿠사에서 롯폰기까지', area:'asakusa',
+        note:'센소지를 먼저 보고 긴자에서 점심과 쇼핑을 해요. 도쿄타워 일몰 뒤에는 롯폰기에서 저녁을 먹어요.', events:[
+        stop('08:00–08:15','lodging','tabataSouth','숙소 출발','센소지 경내에 08:30 도착하는 일정이에요.',{links:[route('airbnb','asakusa','transit')]}),
+        stop('08:30','visit','asakusa','센소지 경내','먼저 본당을 관람해요. 본당 운영 시간은 06:30~17:00예요.'),
+        stop('09:00','visit','asakusa','하고이타 이치','센소지 연말 장터. 09:00~19:30 운영해요.',{links:[['장터 안내',urls.hagoita]]}),
+        stop('장터 후','snack','nakamise','나카미세도리','거리를 걸으며 간식을 먹어요.'),
+        stop('11:15','lunch','imakatsu','이마카츠 긴자점','점심 영업은 11:30부터. 오픈 전에 도착해 대기해요.',{links:[route('nakamise','imakatsu','transit')]}),
+        stop('점심 후','shop','marronnier','마로니에게이트 긴자 2','유니클로 도쿄, GU, 다이소를 둘러봐요. 11:00~21:00. 긴자 쇼핑은 15:30까지예요.',{stores:['유니클로 도쿄','GU','다이소']}),
+        stop('오후','shop','uniqlo','유니클로 긴자점','11:00~21:00 운영해요.',{stores:['유니클로 긴자점']}),
+        stop('오후','shop','muji','무인양품 긴자점','11:00~21:00 운영해요.',{stores:['무인양품 긴자점']}),
+        stop('오후','shop','ginzaTsutaya','긴자식스 츠타야서점','긴자식스 안의 서점. 10:30~20:30 운영해요.',{stores:['긴자식스 츠타야서점']}),
+        stop('오후','cafe','west','긴자웨스트 본점','클래식 카페에서 디저트를 먹어요.'),
+        stop('15:30','visit','ginzaStation','긴자역 코인락커','쇼핑 짐이 많으면 보관해요. 밤에 타메이케산노역에서 돌아가는 길에 회수해요.',{optional:true}),
+        move('ginzaStation','tower','metro','약 20분','긴자 → 도쿄타워'),
+        stop('16:20','show','tower','도쿄타워','일몰과 16:50 점등을 봐요. 시바공원 크리스마스 마켓 외관도 둘러봐요.'),
+        move('tower','keyaki','walk','약 15~25분','도쿄타워 → 롯폰기'),
+        stop('17:20','show','keyaki','케야키자카 일루미네이션','17:00~22:00 점등. 도쿄타워를 정면으로 담는 포토존이에요.'),
+        stop('이어서','market','roppongi','오야네 플라자 마켓','21:00 마감이에요.',{links:[['마켓 안내',urls.roppongi]]}),
+        move('roppongi','tsujihan','walk','약 15~25분','롯폰기 → 아크힐즈'),
+        stop('19:15','dinner','tsujihan','츠지한 아크힐즈','11:00~22:00 영업. 마지막 주문은 21:30이에요.',{links:[['매장 안내',urls.tsujihan]]}),
+        stop('저녁 후','walk','azabudai','카르티에 트리','아자부다이힐스는 기본 동선에서 생략해요. 여유가 있으면 23:00까지 점등하는 트리를 보러 걸어요. 마켓은 21:00 마감이에요.',{optional:true}),
+        stop('귀가길','transit','tameike','숙소 복귀','긴자역에 짐을 맡겼다면 타메이케산노역에서 긴자를 거쳐 회수해요.',{links:[route('tameike','ginzaStation','transit'),route('ginzaStation','tabataSouth','transit','긴자 → 다바타')]})
       ]},
-      {id:'19', date:'12/19', weekday:'토', title:'시부야·하라주쿠·신주쿠', area:'crossing',
-        note:'미야시타파크를 점심 전에 들른 뒤 하라주쿠를 걸어 신주쿠로 가요.', events:[
-        stop('아침','lodging','tabataSouth','에어비앤비 출발','', {status:'유동', mapLabel:'남쪽 출구 지도'}),
-        move('tabataSouth','starbucks','trainWalk','역에서 약 30~40분','에어비앤비 → 다바타역 → 시부야역 → QFRONT','다바타역 남쪽 출구까지 도보 약 7분. JR 야마노테선으로 시부야까지 이동해요.', {fromStay:'시부야 교차로 스타벅스'}),
-        stop('08:30–09:00','cafe','starbucks','시부야 교차로 스타벅스',
-          'SHIBUYA TSUTAYA 매장은 07:00에 열어요.',
-          {status:'유동', links:[['2층 매장 안내',urls.starbucks]]}),
-        move('starbucks','hachiko','walk','약 2~3분','스타벅스 → 하치코'),
-        stop('커피 전후','visit','hachiko','하치코 · 스크램블 교차로','하치코를 보고 교차로를 건너요.',
-          {status:'유동', links:[map('crossing','교차로 지도')]}),
-        move('hachiko','daikanyama','walk','약 20~25분','시부야 → 다이칸야마 츠타야', '들를 때만 이동해요.', estimates),
-        stop('스타벅스 이후 · 시간이 맞으면','shop','daikanyama','다이칸야마 츠타야 T-SITE',
-          '다른 후보 한 곳으로 바꿔도 돼요. 점심 시간도 고려해요.', estimates),
-        move('daikanyama','miyashita','walk','약 25~30분','다이칸야마 → 미야시타파크',
-          '다이칸야마를 생략하면 하치코에서 도보 약 8~10분.', {links:[route('hachiko','miyashita','walking','하치코에서 길찾기')]}),
-        stop('10:30쯤','walk','miyashita','미야시타파크','', estimates),
-        move('miyashita','moheji','walk','약 10분','미야시타파크 → 시부야 스크램블스퀘어'),
-        stop('11:15–11:30 도착 목표','lunch','moheji','모헤지 시부야 스크램블스퀘어점',
-          '이곳에서는 몬자야끼를 먹어요.', {status:'유동', links:[['12층 매장 안내',urls.moheji]]}),
-        move('moheji','catStreet','walk','약 10~15분','모헤지 → 캣스트리트'),
-        stop('점심 뒤','walk','catStreet','캣스트리트','시부야에서 하라주쿠 방향으로 골목과 상점을 구경해요.', estimates),
-        move('catStreet','omote','walk','약 10~15분','캣스트리트 → 오모테산도'),
-        stop('15:00 전','shop','omote','오모테산도','',
-          {status:'유동', links:[map('hay','HAY 지도'),route('omote','hay','walking','HAY 길찾기')]}),
-        move('omote','takeshita','walk','약 8~12분','오모테산도 → 다케시타도리'),
-        stop('15:00까지','walk','takeshita','다케시타도리','', estimates),
-        move('takeshita','harajuku','walk','약 3~5분','다케시타도리 → 하라주쿠역'),
-        move('harajuku','tocho','trainWalk','약 20~25분','JR 하라주쿠역 → 신주쿠역 서쪽 출구 → 도청',
-          'JR 야마노테선으로 신주쿠에 간 뒤 서쪽 출구에서 걸어요.',
-          {links:[route('shinjuku','tocho','walking','서쪽 출구 → 도청')]}),
-        stop('15:30','show','tocho','도쿄도청 남쪽 전망대','해가 진 뒤에는 야경도 볼 수 있어요.', estimates),
-        move('tocho','tochoPlaza','walk','약 5~10분','전망대 → 도민광장','시간이 맞으면 광장으로 내려와요.', estimates),
-        stop('17:30 · 선택','show','tochoPlaza','도쿄도청 빛 공연','',
-          {status:'유동', links:[['공연 안내',urls.nightLight]]}),
-        move('tochoPlaza','omoide','walk','약 12~15분','도청 → 오모이데요코초',
-          '빛 공연을 생략하면 전망대에서 바로 걸어요.', {links:[route('tocho','omoide','walking','전망대에서 길찾기')]}),
-        stop('18:30','dinner','omoide','오모이데요코초 야장 저녁','🍢 골목 야키토리집에서 꼬치에 한잔. 가게는 현장에서 골라요.', {status:'가게 미정'}),
-        move('omoide','godzilla','walk','약 8~10분','오모이데요코초 → 가부키초'),
-        stop('20:00쯤','show','godzilla','가부키초 고질라 간판','호텔 그레이스리 신주쿠 위 고질라를 거리에서 봐요.', estimates),
-        move('godzilla','goldenGai','walk','약 5분','고질라 간판 → 골든가이'),
-        stop('20:00 이후','walk','goldenGai','골든가이','좁은 골목을 둘러보고 신주쿠역으로 돌아가요.', estimates),
-        move('goldenGai','tabataSouth','trainWalk','역까지 약 35~45분','골든가이 → 신주쿠역 → 다바타역','신주쿠역에서 JR 야마노테선으로 귀가해요.'),
-        stop('밤','lodging','tabataSouth','에어비앤비 복귀','',{status:'유동', mapLabel:'남쪽 출구 지도'})
+      {id:'19', date:'12/19', weekday:'토', title:'신주쿠와 시부야 산책', area:'tocho',
+        note:'도청 전망대에서 시작해 시부야와 하라주쿠를 걸어요. 저녁에는 신주쿠로 돌아와 라이트쇼와 쇼핑을 해요.', events:[
+        stop('08:50','lodging','tabataSouth','숙소 출발','신주쿠 도쿄도청 남전망대로 가요.',{links:[route('airbnb','tocho','transit')]}),
+        stop('09:30','visit','tocho','도쿄도청 남전망대','09:30 오픈에 맞춰 도착해 대기 없이 입장하는 게 목표예요.'),
+        move('shinjuku','moheji','train','JR 약 7분','신주쿠 → 시부야'),
+        stop('10:45','lunch','moheji','모헤지 시부야','스크램블 스퀘어 12층. 예약 불가로 오픈 전 대기해요. 11:00~23:00, 마지막 주문 22:00.',{links:[['매장 안내',urls.moheji]]}),
+        stop('점심 후','visit','crossing','스크램블 교차로','시부야 교차로를 건너 츠타야 쪽으로 가요.'),
+        stop('이어서','cafe','starbucks','스타벅스 시부야 츠타야점','2층. 07:00~22:30 운영하며 캐시리스 결제만 가능해요.',{links:[['매장 안내',urls.starbucks]]}),
+        stop('오후','walk','miyashita','미야시타파크','옥상공원을 둘러봐요.'),
+        stop('오후','walk','catStreet','캣스트리트','오모테산도 방향으로 걸어요.'),
+        stop('오후','cafe','omote','오모테산도 카페 휴식','산책 중 카페에서 약 1시간 쉬어요. 카페는 현장에서 골라요.'),
+        stop('오후','walk','harajuku','하라주쿠','하라주쿠 일대를 산책해요.'),
+        stop('16:30','show','omote','오모테산도 일루미네이션','일몰부터 22:00까지 점등해요.'),
+        stop('17:00','show','blueCave','시부야 푸른 동굴','청의 동굴 점등 시간은 17:00~22:00예요.'),
+        move('crossing','shinjuku','train','JR 약 7분','시부야 → 신주쿠'),
+        stop('저녁','dinner','shinjuku','신주쿠 저녁 식사','식당과 식사 시각은 미정이에요. 정해지면 여기에 적어요.',{status:'식당 미정',mapLabel:'신주쿠역 지도'}),
+        stop('저녁 후','show','tochoPlaza','도쿄도청 라이트쇼','TOKYO Night & Light. 17:30~21:45 운영, 30분 간격으로 시작해요. 마지막 시작은 21:30이에요.',{links:[['공연 안내',urls.nightLight]]}),
+        stop('밤','shop','donki','돈키호테 신주쿠 동남구점','24시간 운영해요. 쇼핑 후 JR 신주쿠역에서 다바타로 돌아가요.',{stores:['돈키호테 신주쿠 동남구점']}),
+        stop('귀가 후','lodging','tabataSouth','귀국 준비','면세 액체류를 위탁 캐리어에 넣고 스카이라이너 119호를 사전 발권해요.',{links:[route('shinjuku','tabataSouth','transit'),['스카이라이너',urls.skyliner]]})
       ]},
-      {id:'20', date:'12/20', weekday:'일', title:'귀국', area:'nrtSouth',
-        note:'세 사람 모두 에어서울 RS248 · 11:25 나리타 T1 → 14:05 인천 T2.', events:[
-        stop('07:50–07:55 출발 목표','lodging','tabataNorth','에어비앤비 체크아웃',
-          luggageAccess,
-          {status:'유동', mapLabel:'북쪽 출구 지도', links:[map('tabataSouth','남쪽 출구 지도')]}),
-        move('tabataNorth','nippori','trainWalk','역 이동·환승 여유 포함 약 20~25분','에어비앤비 → 다바타역 → 닛포리역',
-          '다바타역에서 JR로 두 정거장. 닛포리에서 게이세이 스카이라이너 승강장으로 이동해요.'),
-        move('nippori','nrtStation','train','44분','닛포리역 → 나리타 T1',
-          returnTrain + '. 일요일 시간표 기준. 더 일찍 가려면 17호(닛포리 08:05 → 공항역 08:44)를 이용해요.', {links:[['공식 시간표',urls.skylinerTimes]]}),
-        move('nrtStation','nrtSouth','walk','약 5~10분','나리타공항역 → T1 남쪽 윙','4층 남쪽 윙 E 아일랜드 에어서울 체크인 카운터로 이동해요.'),
-        stop('09:00–09:30 도착 목표','airport','nrtSouth','나리타 T1 남쪽 윙',
-          '119호 이용 시 카운터 도착 예상은 09:14~09:19예요. 항공사 권장 공항 도착 시각은 09:25까지예요.',
-          {status:'유동', links:[['에어서울 체크인 안내', urls.airSeoulCheckin], ['카운터 위치 공지', urls.naritaCounter], ['공항 안내', urls.naritaAirSeoul]]}),
-        flightCard(flights.rs248)
+      {id:'20', date:'12/20', weekday:'일', title:'나리타에서 인천으로', area:'nrtSouth',
+        note:'일요일 일정은 미확정이에요. 현재 계획은 다바타 체크아웃 후 닛포리에서 스카이라이너로 이동하는 동선이에요.', events:[
+        stop('07:40','lodging','tabataNorth','에어비앤비 체크아웃','캐리어와 함께 다바타역 북쪽 출구 엘리베이터를 이용해요.',{links:[route('tabataNorth','nippori','transit')]}),
+        stop('08:25','transit','nippori','스카이라이너 119호','닛포리역에서 출발해 나리타 T1으로 가요.',{links:[['공식 시간표',urls.skylinerTimes]]}),
+        stop('09:09','airport','nrtSouth','나리타 T1 도착','남쪽 윙에서 에어서울 체크인과 수하물 위탁을 해요.',{links:[['공항 안내',urls.naritaAirSeoul]]}),
+        stop('11:25','flight','nrtSouth','인천행 RS248',flights.rs248.schedule + ' · 에어서울. 세 사람 모두 함께 귀국해요.',{flight:flights.rs248,links:[map('icn','인천 T2 지도')]})
       ]}
     ];
     const bookings = [
@@ -771,7 +693,7 @@
       ['예약 완료','done','12/16(수) · ' + stayName,
         '세 사람 체크인. 東京都台東区上野2-13-11. 12/17(목) 10:00까지 체크아웃. 당일 캐리어 보관 가능.', [map('capsule'), ['호텔 안내',urls.shizuku]]],
       ['예약 완료','done','12/17(목)~12/20(일) · 에어비앤비',
-        '12/17 16:00 이후 체크인 · 12/20 10:00까지 체크아웃. ' + airbnbAccess + '. ' + luggageAccess,
+        '12/17 16:00~21:00 체크인 · 12/20 10:00까지 체크아웃. ' + airbnbAccess + '. ' + luggageAccess,
         [['에어비앤비 숙소 정보',urls.airbnbListing], map('tabataSouth','남쪽 출구 지도'),map('tabataNorth','북쪽 출구 지도')]]
     ];
     const usefulLinks = []; // 각 항목은 [제목, URL]
@@ -1129,51 +1051,6 @@
     $('open-profile').addEventListener('click', openProfile);
     refreshFaces();
 
-    const visitCopy = {
-      '16': {
-        capsule: {title:'시즈쿠 체크인', condition:'필규·유선 · 우에노역 앞'},
-        'capsule-2': {title:'시즈쿠 체크인', condition:'예약 도착보다 1시간 이상 늦으면 프런트에 연락'}
-      },
-      '17': {
-        capsule: {title:'시즈쿠 체크아웃', condition:'10:00 마감 · 짐 보관·밤 수령 시각 확인', timePart:0},
-        kirin: {condition:'10:00 도착 목표 · 3명', timePart:1},
-        araiya: {condition:'점심 주문 마감 14:00'},
-        redbrick: {condition:'16:00 점등 · 목요일 일반 입장 ¥500'},
-        osanbashi: {condition:'17:00 조명쇼 · 늦으면 17:30 회차'},
-        yamashita: {condition:'요루노요 Y 큐브'},
-        chinatown: {condition:'19:00 저녁 · 조요몬에서 산책', timePart:0},
-        'capsule-2': {condition:'아침에 확인한 시각에 프런트에서 수령'},
-        tabataSouth: {condition:'16:00부터 체크인 · 캐리어는 북쪽 출구', timePart:0}
-      },
-      '18': {
-        tabataSouth: {condition:'다바타역 남쪽 출구까지 도보 약 7분'},
-        'asakusa-2': {condition:'09:00 시작 · 경내 하고이타 장터'},
-        nakamise: {condition:'09:25~09:30 출발', timePart:0},
-        imperial: {condition:'동쪽 정원 금요일 휴원'},
-        shinMaru: {condition:'체류 15~20분', optional:true, timePart:0},
-        imakatsu: {condition:'점심 1순위 이마카츠 · 대안 멘야 이시이'},
-        azabudai: {condition:'일몰 전 중앙광장 · 크리스마스 마켓'},
-        roppongi: {condition:'크리스마스 마켓 · 21:00까지'},
-        tsujihan: {condition:'아크모리빌딩 3층 · 현장 대기'},
-        'tabataSouth-2': {condition:'다바타역 남쪽 출구에서 도보 약 7분'}
-      },
-      '19': {
-        tabataSouth: {condition:'스타벅스 창가 자리 목표 08:00 도착'},
-        starbucks: {condition:'QFRONT 2층 · 창가 자리 목표 08:00 도착'},
-        daikanyama: {condition:'10:30 미야시타파크가 우선', optional:true, timePart:0},
-        miyashita: {condition:'점심 전에 옥상 공원 · 20~30분'},
-        moheji: {condition:'12층 · 11:00 오픈 · 현장 대기'},
-        omote: {condition:'시간이 맞으면 GYRE 지하 1층 HAY', candidates:1},
-        takeshita: {condition:'JR 하라주쿠역으로 이동'},
-        tocho: {condition:'16:30쯤 일몰 · 입장 대기 가능'},
-        tochoPlaza: {condition:'도민광장 TOKYO Night & Light', optional:true, timePart:0},
-        'tabataSouth-2': {condition:'다바타역 남쪽 출구에서 도보 약 7분'}
-      },
-      '20': {
-        tabataNorth: {condition:'체크아웃 마감 10:00 · 캐리어는 북쪽 출구'},
-        nrtSouth: {condition:'4층 남쪽 윙 E 아일랜드 · 체크인 10:35 마감'}
-      }
-    };
     const branches = {
       '필규·유선': {people:people.filter(person => person.flight === flights.rs267), airport:'인천 T2'},
       '인혜': {people:people.filter(person => person.flight === flights.ke2105), airport:'김포 국제선'}
@@ -1196,13 +1073,10 @@
         } else {
           const occurrence = (occurrences.get(event.place) || 0) + 1;
           occurrences.set(event.place, occurrence);
-          const id = event.flight?.code.toLowerCase() || event.place + (occurrence > 1 ? '-' + occurrence : '');
-          const copy = visitCopy[day.id]?.[id] || {};
+          const id = event.visitId || event.flight?.code.toLowerCase() || event.place + (occurrence > 1 ? '-' + occurrence : '');
           const visit = {
             ...event, id, inbound,
-            label:copy.title || event.title, condition:copy.condition || (event.flight ? event.description : ''),
-            displayTime:copy.timePart == null ? event.time : event.time.split(' · ')[copy.timePart],
-            optional:!!copy.optional, candidates:event.spots?.length || copy.candidates || 0
+            label:event.title, displayTime:event.time, number:visits.length + 1
           };
           visits.push(visit);
           lane.entries.push(visit);
@@ -1350,22 +1224,6 @@
       row.append(detail, link);
       return row;
     }
-    function visitCandidates(visit) {
-      const details = el('details','candidate-list');
-      const summary = el('summary','', '방문 후보 보기');
-      summary.append(chevron());
-      const list = el('ul');
-      for (const [index, spot] of visit.spots.entries()) {
-        const li = el('li');
-        li.append(el('strong','',spot.title));
-        if (index === 0) li.append(el('span','badge choice','식사 대안'));
-        li.append(el('p','',spot.note));
-        addLinks(li,spot.links);
-        list.append(li);
-      }
-      details.append(summary,list);
-      return details;
-    }
     function renderVisit(visit, lane) {
       const detail = el('details','visit');
       detail.id = 'visit-' + visit.id;
@@ -1377,28 +1235,26 @@
       if (badge) meta.append(badge);
 
       const content = el('span','visit-main');
-      const flight = visit.flight;
-      const title = flight && lane.name === flight.who ? flight.airline + ' ' + flight.code : visit.label;
-      content.append(el('strong','visit-title',title));
-      if (visit.condition) {
-        const condition = el('span','visit-condition');
-        condition.append(flight ? flight.schedule.replace(/\d{2}:\d{2} /g,'') : highlight(visit.condition));
-        content.append(condition);
-      }
-      if (visit.candidates) meta.append(el('span','badge choice','후보 ' + visit.candidates + '곳'));
+      content.append(el('span','visit-kind',visit.activityLabel || activityTypes[visit.activity][1]),el('strong','visit-title',visit.label));
+      const preview = el('span','visit-preview',visit.description);
+      content.append(preview);
       content.append(meta);
       const summary = el('summary','visit-summary');
       summary.append(visitTime(visit),content,chevron());
 
       const body = el('div','visit-detail');
       addLinks(body,visit.links);
-      const attached = window.tripSync?.attachNote(dayForVisit(visit),visit,meta,body);
-      if (!attached && visit.description && !visit.flight) {
+      const attached = window.tripSync?.attachNote(dayForVisit(visit),visit,meta,body,preview);
+      if (!attached) {
         const note = el('div','static-guide');
-        note.append(el('strong','','기본 메모'), el('p','',visit.description));
+        note.append(el('strong','','장소 메모'), el('p','note-text',visit.description));
         body.append(note);
+        window.tripPlanner?.attachLocalNote(dayForVisit(visit),visit,note,preview);
       }
-      if (visit.spots) body.append(visitCandidates(visit));
+      if (visit.stores && document.body.dataset.tripServer !== 'viewer') {
+        for (const store of visit.stores) body.append(button(store + ' · 쇼핑/면세 메모','trip-text',() => window.tripPlanner.openStore(store)));
+      }
+      detail.style.setProperty('--stop-number','"' + visit.number + '"');
       detail.append(summary,body);
       detail.addEventListener('toggle', () => {
         if (detail.open) activeVisit = visit.id;
@@ -1495,6 +1351,7 @@
     }
     function selectDay(day, persist = true) {
       currentDay = day;
+      $('schedule-view').dataset.day = day.id;
       activeVisit = null;
       if (persist) saveLocal(dateKey, day.id);
       dateButtons.forEach((control,index) => {
@@ -1503,6 +1360,7 @@
       });
       $('schedule-title').textContent = day.title;
       renderSchedule(day);
+      window.tripPlanner?.weather(day);
       updateDayContext();
     }
     function showView(view, focusHeading = true) {
@@ -1516,6 +1374,7 @@
         else control.removeAttribute('aria-current');
       });
       $('dates').hidden = view !== 'schedule';
+      if (view === 'shopping') window.tripPlanner?.renderShopping();
       syncMapPlayback();
       if (changed && focusHeading) {
         scrollTo(0,0);
@@ -1551,7 +1410,7 @@
     }
     $('open-overview').addEventListener('click',() => openInfo('overview'));
     function openLocation() {
-      const link = /^#itinerary-(\d{2})(?:\/([a-z0-9-]+))?$/.exec(location.hash);
+      const link = /^#itinerary-(\d{2})(?:\/([a-z0-9-]+))?$/i.exec(location.hash);
       const linkedDay = link && days.find(day => day.id === link[1]);
       const today = japanTime().date;
       const calendarDay = days.find(day => isoDate(day) === today);
@@ -1562,6 +1421,7 @@
       const section = location.hash.slice(1);
       if (section === 'todo') showView('prep');
       if (section === 'bookings') openInfo(section);
+      if (section === 'shopping') showView('shopping');
       if (section === 'transport') showView('transport');
       if (section === 'trip-map') openInfo('overview');
     }
@@ -1741,7 +1601,7 @@
     const zoom = {x:97,y:20,width:122,height:96};
     const metroPoints = {
       ueno:[170,56], tabata:[152,42], kirin:[143,86], yoko:[136,99],
-      asakusa:[191,62], akiba:[169,66], ginza:[177,79], tower:[157,88],
+      asakusa:[191,62], akiba:[169,66], maru:[175,74], roppongi:[153,85], ginza:[177,79], tower:[157,88],
       shibuya:[136,81], harajuku:[129,71], shinjuku:[125,60]
     };
     const arrivalFlights = [flights.rs267, flights.ke2105];
@@ -1757,14 +1617,14 @@
       {summary:'인천·김포 → 나리타·하네다 → 우에노', arrival:true, duration:14500, paths:[
         [airports.incheon, airports.narita, tokyo], [airports.gimpo, airports.haneda, tokyo]
       ], flightLeg:0},
-      {summary:'우에노 → 기린 → 요코하마 → 다바타', paths:[
-        [metroPoints.ueno, metroPoints.kirin, metroPoints.yoko, metroPoints.ueno, metroPoints.tabata]
+      {summary:'우에노 → 요코하마 → 도쿄역 → 우에노 → 다바타', paths:[
+        [metroPoints.ueno, metroPoints.kirin, metroPoints.yoko, metroPoints.maru, metroPoints.ueno, metroPoints.tabata]
       ], zoom:true},
-      {summary:'다바타 → 아사쿠사 → 아키하바라 → 긴자 → 도쿄타워', paths:[
-        [metroPoints.tabata, metroPoints.asakusa, metroPoints.akiba, metroPoints.ginza, metroPoints.tower, metroPoints.tabata]
+      {summary:'다바타 → 아사쿠사 → 긴자 → 도쿄타워 → 롯폰기', paths:[
+        [metroPoints.tabata, metroPoints.asakusa, metroPoints.ginza, metroPoints.tower, metroPoints.roppongi, metroPoints.tabata]
       ], zoom:true},
-      {summary:'다바타 → 시부야 → 하라주쿠 → 신주쿠', paths:[
-        [metroPoints.tabata, metroPoints.shibuya, metroPoints.harajuku, metroPoints.shinjuku, metroPoints.tabata]
+      {summary:'다바타 → 신주쿠 → 시부야 → 하라주쿠 → 신주쿠', paths:[
+        [metroPoints.tabata, metroPoints.shinjuku, metroPoints.shibuya, metroPoints.harajuku, metroPoints.shibuya, metroPoints.shinjuku, metroPoints.tabata]
       ], zoom:true},
       {summary:'다바타 → 나리타 → 인천', paths:[[tokyo, airports.narita, airports.incheon]], flightLeg:1}
     ];
@@ -2001,6 +1861,10 @@
       }
     }
     ['pointerup','pointercancel','lostpointercapture'].forEach(type => mapScreen.addEventListener(type,endDrag));
+    $('day-map').onclick = () => {
+      openInfo('overview');
+      selectMapStage(days.indexOf(currentDay),true);
+    };
     selectMapStage(0);
     updateMotionPreference();
 
