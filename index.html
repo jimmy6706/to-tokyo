@@ -86,6 +86,7 @@
     .top-icon-btn:hover { background: #eff3f8; color: var(--blue); }
     .top-icon-btn[aria-pressed="true"] { background: var(--day-soft); color: var(--day-ink); }
     .top-icon-btn .btn-label { display: none; }
+    .top-icon-btn [data-icon] { display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; }
     @media (min-width: 520px) { .top-icon-btn .btn-label { display: inline; } }
     .crew-stack { display: flex; align-items: center; }
     .crew-stack canvas { width: 22px; height: 22px; border: 1.5px solid #fff; border-radius: 50%; margin-left: -4px; }
@@ -275,32 +276,43 @@
 
     /* Move Rows along the rail */
     .schedule > .move-row {
-      position: relative; margin: 2px 0 4px 36px;
-      background: #f1f4f9; border: 1px solid #e3e8f1; border-radius: 10px;
+      position: relative; margin: 0 0 3px 36px;
+      --move-side: 66px;
     }
-    .schedule > .move-row.is-compact { background: #f6f8fb; border-color: #eaedf3; }
     .move-row-dist {
-      position: absolute; left: -37px; top: 50%; transform: translateY(-50%); z-index: 1;
+      position: absolute; left: -36px; top: 22px; transform: translateY(-50%); z-index: 1;
     }
     .move-summary {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      min-height: 36px; padding: 6px 10px; font-size: .79rem; color: var(--blue);
+      display: grid; place-items: center;
+      min-height: 44px; padding: 5px var(--move-side); border-radius: 10px;
+      color: var(--blue); font-size: .79rem; text-align: center;
     }
-    .move-row.has-quick .move-summary { padding-right: 76px; }
-    .move-group { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
-    .move-copy { min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; }
+    .move[open] > .move-summary { background: var(--sky); }
+    @media (hover: hover) {
+      .move-summary:hover { background: var(--sky); }
+    }
+    .move-group { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; max-width: 100%; }
+    .move-group .chevron { flex: none; }
+    .move-copy { min-width: 0; display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 0 5px; }
     .move-duration { font-weight: 760; color: var(--ink); font-variant-numeric: tabular-nums; }
-    .move-route-text { color: var(--muted); font-size: .76rem; }
-    .move-condition { color: var(--day-ink); font-size: .75rem; font-weight: 680; }
+    .move-route-text { flex-basis: 100%; color: var(--muted); font-size: .75rem; }
+    .move-condition { flex-basis: 100%; color: var(--day-ink); font-size: .75rem; font-weight: 680; }
     .route-action {
-      position: absolute; top: 50%; right: 6px; transform: translateY(-50%); z-index: 2;
-      display: inline-flex; align-items: center; gap: 3px;
-      min-height: 28px; padding: 2px 8px; border-radius: 7px;
-      background: var(--surface); border: 1px solid #cdd7e6; color: var(--blue);
-      font-size: .74rem; font-weight: 750; text-decoration: none;
+      position: absolute; top: 0; right: 0;
+      display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+      min-height: 44px; width: var(--move-side); padding-inline: 4px; border-radius: 8px;
+      background: transparent; color: var(--blue);
+      font-size: .74rem; font-weight: 750; text-decoration: none; white-space: nowrap;
     }
-    .route-action:hover { background: var(--sky); }
-    .move-detail { border-top: 1px solid #e3e8f1; padding: 9px 12px 11px; font-size: .85rem; }
+    .route-action:hover { background: var(--sky); text-decoration: underline; }
+    .move-detail {
+      margin-top: 2px; padding: 9px 12px 11px; font-size: .85rem;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+    }
+    @media (max-width: 359px) {
+      .schedule > .move-row { --move-side: 58px; }
+      .move-group { gap: 4px; }
+    }
     .route-path { margin: 0 0 6px; font-size: .82rem; }
     .route-path li { position: relative; padding: 1px 0 1px 16px; }
     .route-path li::before {
@@ -315,15 +327,22 @@
 
     /* Day Pager at bottom of schedule */
     .day-pager {
-      display: flex; justify-content: space-between; gap: 8px; margin: 14px 0 4px 36px;
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+      margin: 18px 0 4px; padding-top: 12px; border-top: 1px solid var(--line);
     }
     .day-pager button {
-      flex: 1; min-height: 40px; padding: 6px 10px; border-radius: 10px;
+      display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 8px 12px; border-radius: 12px;
       border: 1px solid var(--line); background: var(--surface);
-      font-size: .8rem; font-weight: 700; color: var(--ink);
-      display: flex; align-items: center; justify-content: center; gap: 5px;
+      text-align: left; line-height: 1.3;
     }
-    .day-pager button:hover { background: var(--sky); color: var(--blue); }
+    .day-pager .pager-next {
+      grid-column: 2; justify-content: flex-end; text-align: right;
+      background: var(--day-soft); border-color: var(--day-border); color: var(--day-ink);
+    }
+    .day-pager button:hover { border-color: currentColor; }
+    .pager-copy { display: grid; gap: 3px; }
+    .pager-label { font-size: .72rem; color: var(--muted); }
+    .pager-copy strong { font-size: .91rem; font-variant-numeric: tabular-nums; }
 
     /* Interactive Street Map Panel (Leaflet + Fallback) */
     .day-map-shell {
@@ -350,26 +369,36 @@
     .map-pin-badge.is-optional { opacity: .82; border-style: dashed; }
     .map-pin-badge.is-active { transform: scale(1.2); box-shadow: 0 0 0 3px rgba(255,255,255,.9), 0 3px 10px rgba(0,0,0,.35); }
     .map-sheet-handle {
-      display: none; justify-content: center; padding: 6px 0 4px; cursor: pointer;
+      display: none; place-items: center; width: 100%; min-height: 28px;
+      background: none; border: 0; border-radius: 14px 14px 0 0;
     }
     .map-sheet-handle span { width: 38px; height: 4px; border-radius: 999px; background: #cbd5e1; }
 
-    /* Mobile Map Split Sheet Mode (Triple Screenshots 4 & 5) */
+    /* Keep the map visible while the timeline scrolls. */
+    html:has(#schedule-view.map-open:not([hidden])) { overflow: hidden; }
+    .page:has(> #schedule-view.map-open:not([hidden])) {
+      height: calc(100dvh - var(--trip-header-height) - var(--trip-dock-height));
+      display: flex; flex-direction: column; padding-block: 0;
+    }
+    #schedule-view.map-open { flex: 1; min-height: 0; }
+    #schedule-view.map-open .schedule-sheet { display: flex; flex-direction: column; min-height: 0; }
+    #schedule-view.map-open .schedule-scroll {
+      flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain;
+      scroll-padding-block: 10px; padding: 4px 4px 12px;
+    }
     @media (max-width: 799px) {
-      #schedule-view.map-open { display: grid; gap: 0; }
+      #schedule-view.map-open { display: grid; grid-template-rows: minmax(0, 41fr) minmax(0, 59fr); }
+      #schedule-view.map-open.map-tall { grid-template-rows: minmax(0, 58fr) minmax(0, 42fr); }
       #schedule-view.map-open .day-intro { display: none; }
       #schedule-view.map-open .day-map-shell {
-        position: sticky; top: calc(52px + env(safe-area-inset-top)); z-index: 4;
-        margin: -12px calc(-1 * var(--gutter)) 0; border-radius: 0; border-inline: 0;
+        height: 100%; margin: 0 calc(-1 * var(--gutter)); border-radius: 0; border-inline: 0;
       }
-      #schedule-view.map-open .day-map-canvas { height: 39dvh; min-height: 220px; }
-      #schedule-view.map-open.map-tall .day-map-canvas { height: 58dvh; }
+      #schedule-view.map-open .day-map-canvas { height: 100%; }
       #schedule-view.map-open .schedule-sheet {
-        position: relative; z-index: 5; margin: -12px calc(-1 * var(--gutter)) 0;
-        padding: 4px var(--gutter) 16px; background: var(--paper);
-        border-radius: 18px 18px 0 0; box-shadow: 0 -4px 16px rgba(15,23,42,.1);
+        margin-inline: calc(-1 * var(--gutter)); background: var(--paper);
       }
-      #schedule-view.map-open .map-sheet-handle { display: flex; }
+      #schedule-view.map-open .schedule-scroll { padding-inline: var(--gutter); }
+      #schedule-view.map-open .map-sheet-handle { display: grid; flex: none; }
     }
 
     /* Desktop 2-Column Layout: Sticky Map & Day Info on Left, Timeline on Right */
@@ -382,6 +411,13 @@
       #schedule-view > .trip-read-banner { grid-column: 1 / -1; }
       .schedule-left-rail { position: sticky; top: 112px; display: grid; gap: 10px; }
       .day-map-canvas { height: 340px; }
+      .page:has(> #schedule-view.map-open:not([hidden])) { padding-block: 14px 6px; }
+      #schedule-view.map-open { grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+      #schedule-view.map-open .schedule-left-rail {
+        position: static; display: grid; grid-template-rows: auto minmax(0, 340px); min-height: 0;
+      }
+      #schedule-view.map-open .day-map-shell { min-height: 0; margin-bottom: 0; }
+      #schedule-view.map-open .day-map-canvas { height: 100%; }
       #prep-view, #info-view, #shopping-view { max-width: 790px; margin: auto; }
     }
 
@@ -540,8 +576,14 @@
     }
     @media print {
       html { scroll-padding: 0; }
+      html:has(#schedule-view.map-open:not([hidden])) { overflow: visible; }
       .topbar, .dock, .map-controls, .day-map-shell, .scroll-top-btn, dialog, .skip { display: none !important; }
       .page { padding: 0; }
+      .page:has(> #schedule-view.map-open:not([hidden])) { display: block; height: auto; padding: 0; }
+      #schedule-view.map-open { display: block; }
+      #schedule-view.map-open :is(.schedule-sheet,.schedule-scroll) { display: block; overflow: visible; }
+      #schedule-view.map-open .day-intro { display: block; }
+      #schedule-view.map-open .map-sheet-handle { display: none; }
       .visit, .move-row { break-inside: avoid; }
     }
   </style>
@@ -558,7 +600,7 @@
         <span class="brand-title">도쿄·요코하마</span>
         <span class="brand-sub">2026.12.16 – 12.20</span>
       </button>
-      <button class="top-icon-btn" id="toggle-map" type="button" aria-pressed="false" aria-label="동선 지도 토글">
+      <button class="top-icon-btn" id="toggle-map" type="button" aria-pressed="false" aria-label="동선 지도" aria-controls="day-map-shell">
         <span data-icon="map"></span><span class="btn-label">지도</span>
       </button>
       <button class="top-icon-btn" id="open-meals" type="button" aria-label="여행 전체 식사 보기">
@@ -603,9 +645,11 @@
       </div>
 
       <div class="schedule-sheet" id="schedule-sheet">
-        <div class="map-sheet-handle" id="map-sheet-handle" role="button" tabindex="0" aria-label="지도 크기 조절"><span></span></div>
-        <div class="schedule" id="schedule"></div>
-        <div class="day-pager" id="day-pager"></div>
+        <button class="map-sheet-handle" id="map-sheet-handle" type="button" aria-label="지도 확대" aria-expanded="false" aria-controls="day-map-shell"><span></span></button>
+        <div class="schedule-scroll" id="schedule-scroll" role="region" aria-label="일정 목록">
+          <div class="schedule" id="schedule"></div>
+          <nav class="day-pager" id="day-pager" aria-label="날짜 이동"></nav>
+        </div>
       </div>
     </section>
 
@@ -1080,13 +1124,13 @@
       nav: '<polygon points="3 11 22 2 13 21 11 13 3 11"/>',
       train: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 17l-2 4M15 17l2 4M9 14h.01M15 14h.01"/>',
       walk: '<circle cx="13" cy="4" r="1.5"/><path d="M10 21l2-6 3 2 2 4M9 14l2-5 4 2 2-3"/>',
-      up: '<polyline points="18 15 12 9 6 15"/>'
+      up: '<polyline points="18 15 12 9 6 15"/>',
+      previous: '<path d="M19 12H5m7-7-7 7 7 7"/>',
+      next: '<path d="M5 12h14m-7-7 7 7-7 7"/>'
     };
     function svgIcon(name, size = 18) {
       const span = document.createElement('span');
-      span.className = 'svg-icon';
-      span.setAttribute('aria-hidden', 'true');
-      span.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${svgPaths[name] || ''}</svg>`;
+      span.innerHTML = `<svg class="svg-icon" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${svgPaths[name] || ''}</svg>`;
       return span.firstElementChild;
     }
     document.querySelectorAll('[data-icon]').forEach(node => {
@@ -1521,7 +1565,7 @@
       const condition = moveCondition(move);
       const copy = el('span','move-copy');
       const modeText = movementTypes[move.mode][1].replace(' + ','+');
-      if (!move.duration.includes('스카이라이너')) copy.append(el('span','move-mode',modeText));
+      if (!move.duration.includes('스카이라이너') && !move.duration.startsWith(modeText)) copy.append(el('span','move-mode',modeText));
       copy.append(el('span','move-duration',move.duration));
       if (move.compact) copy.append(el('span','move-route-text',move.title));
       if (condition) {
@@ -1530,8 +1574,8 @@
         copy.append(note);
       }
       const group = el('span','move-group');
-      group.append(svgIcon(move.mode === 'walk' ? 'walk' : 'train', 14), copy);
-      summary.append(group, chevron());
+      group.append(svgIcon(move.mode === 'walk' ? 'walk' : 'train', 14), copy, chevron());
+      summary.append(group);
 
       const body = el('div','move-detail');
       const path = el('ol','route-path');
@@ -1543,24 +1587,21 @@
       const [[, stationRoute], ...otherLinks] = move.links;
       const quickRoute = move.fromStay ? directions(move.destination, 'airbnb') : stationRoute;
       if (move.fromStay) otherLinks.unshift(['다바타역 남쪽 출구에서 길찾기', stationRoute]);
-      addLinks(body, move.compact ? move.links : otherLinks.filter(([,href]) => href !== quickRoute));
+      addLinks(body, otherLinks.filter(([,href]) => href !== quickRoute));
       detail.append(summary,body);
 
-      const row = el('div','move-row' + (move.compact ? ' is-compact' : ' has-quick'));
+      const row = el('div','move-row');
       const pill = distancePill(distKm);
       if (pill) {
         const railDist = el('span', 'move-row-dist');
         railDist.append(pill);
         row.append(railDist);
       }
-      row.append(detail);
-      if (!move.compact) {
-        const link = externalLink('길찾기', quickRoute, 'route-action');
-        const routeName = move.fromStay ? '숙소 → ' + move.fromStay : move.title;
-        link.setAttribute('aria-label', routeName + ' 길찾기 · 새 탭에서 열기');
-        link.title = routeName;
-        row.append(link);
-      }
+      const link = externalLink('길찾기', quickRoute, 'route-action');
+      const routeName = move.fromStay ? '숙소 → ' + move.fromStay : move.title;
+      link.setAttribute('aria-label', routeName + ' 길찾기 · 새 탭에서 열기');
+      link.title = routeName;
+      row.append(detail, link);
       return row;
     }
     function renderVisit(visit) {
@@ -1647,18 +1688,23 @@
     function renderDayPager(day) {
       const idx = days.indexOf(day);
       const pager = $('day-pager');
+      pager.hidden = document.body.dataset.tripServer === 'viewer';
       pager.replaceChildren();
-      if (idx > 0) {
-        const prev = days[idx - 1];
-        pager.append(button('‹ 이전 날 · ' + prev.date + ' (' + prev.weekday + ')', '', () => {
-          selectDay(prev); scrollTo({top:0, behavior:'smooth'});
-        }));
-      }
-      if (idx < days.length - 1) {
-        const next = days[idx + 1];
-        pager.append(button('다음 날 · ' + next.date + ' (' + next.weekday + ') ›', '', () => {
-          selectDay(next); scrollTo({top:0, behavior:'smooth'});
-        }));
+      if (pager.hidden) return;
+      for (const offset of [-1,1]) {
+        const target = days[idx + offset];
+        if (!target) continue;
+        const next = offset > 0;
+        const control = button('', next ? 'pager-next' : 'pager-previous', () => {
+          navigateDay(target);
+          dateButtons[idx + offset].focus({preventScroll:true});
+        });
+        const copy = el('span','pager-copy');
+        copy.append(el('span','pager-label',next ? '다음 날' : '이전 날'),
+          el('strong','',target.date + ' (' + target.weekday + ')'));
+        const arrow = svgIcon(next ? 'next' : 'previous',17);
+        control.append(...(next ? [copy,arrow] : [arrow,copy]));
+        pager.append(control);
       }
     }
 
@@ -1672,39 +1718,69 @@
     };
     let leafletMap = null;
     let mapLayerGroup = null;
-    let mapMarkersByVisit = new Map();
-    let mapModeOpen = window.innerWidth >= 800;
+    const mapMarkersByVisit = new Map();
+    let mappedDay = null;
+    let mapModeOpen = false;
+    const desktopMap = matchMedia('(min-width: 800px)');
+    const mapToggle = $('toggle-map');
+    const mapShell = $('day-map-shell');
+    const scheduleView = $('schedule-view');
+    const scheduleScroll = $('schedule-scroll');
+    const headerBar = document.querySelector('.topbar');
+    const dockBar = document.querySelector('.dock');
+
+    function sizeSchedulePanels() {
+      const dockInset = parseFloat(getComputedStyle(dockBar).bottom) || 0;
+      document.documentElement.style.setProperty('--trip-header-height',headerBar.offsetHeight + 'px');
+      document.documentElement.style.setProperty('--trip-dock-height',(dockBar.offsetHeight + dockInset) + 'px');
+    }
+    const layoutObserver = new ResizeObserver(sizeSchedulePanels);
+    layoutObserver.observe(headerBar);
+    layoutObserver.observe(dockBar);
+    new ResizeObserver(() => {
+      if (leafletMap && !mapShell.hidden) leafletMap.invalidateSize({debounceMoveend:true});
+    }).observe($('day-map-canvas'));
 
     function syncMapShellVisibility() {
-      const shell = $('day-map-shell');
-      const view = $('schedule-view');
-      const isDesktop = window.innerWidth >= 800;
-      const show = isDesktop || mapModeOpen;
-      shell.hidden = !show;
-      view.classList.toggle('map-open', !isDesktop && mapModeOpen);
-      $('toggle-map').setAttribute('aria-pressed', String(!isDesktop && mapModeOpen));
-      $('toggle-map').replaceChildren(svgIcon(!isDesktop && mapModeOpen ? 'list' : 'map', 18), Object.assign(el('span','btn-label', !isDesktop && mapModeOpen ? '목록' : '지도')));
-      if (show && currentDay) {
-        setTimeout(() => {
-          if (leafletMap) leafletMap.invalidateSize();
-          renderDayMap(currentDay);
-        }, 60);
+      const mobileMapOpen = !desktopMap.matches && mapModeOpen;
+      const show = desktopMap.matches || mobileMapOpen;
+      const split = show && document.body.dataset.tripServer !== 'viewer';
+      const wasSplit = scheduleView.classList.contains('map-open');
+      sizeSchedulePanels();
+      mapShell.hidden = !show;
+      scheduleView.classList.toggle('map-open',split);
+      if (split) scheduleScroll.tabIndex = 0;
+      else scheduleScroll.removeAttribute('tabindex');
+      if (mobileMapOpen !== (mapToggle.getAttribute('aria-pressed') === 'true')) {
+        mapToggle.setAttribute('aria-pressed',String(mobileMapOpen));
+        mapToggle.setAttribute('aria-label',mobileMapOpen ? '일정 목록' : '동선 지도');
+        mapToggle.querySelector('[data-icon]').replaceChildren(svgIcon(mobileMapOpen ? 'list' : 'map'));
+        mapToggle.querySelector('.btn-label').textContent = mobileMapOpen ? '목록' : '지도';
       }
+      if (split && (!wasSplit || window.scrollY)) window.scrollTo({top:0,behavior:'instant'});
+      if (show && currentDay && mappedDay !== currentDay) renderDayMap(currentDay);
+      updateScrollTopButton();
     }
-    $('toggle-map').addEventListener('click', () => {
-      if (window.innerWidth >= 800) {
-        $('day-map-shell').scrollIntoView({behavior:'smooth', block:'nearest'});
+    const mapHandle = $('map-sheet-handle');
+    function resizeMap(tall) {
+      scheduleView.classList.toggle('map-tall',tall);
+      mapHandle.setAttribute('aria-expanded',String(tall));
+      mapHandle.setAttribute('aria-label',tall ? '지도 축소' : '지도 확대');
+    }
+    mapToggle.addEventListener('click', () => {
+      if (desktopMap.matches) {
+        $('map-fit-btn').focus({preventScroll:true});
         return;
       }
       mapModeOpen = !mapModeOpen;
-      $('schedule-view').classList.remove('map-tall');
+      resizeMap(false);
       syncMapShellVisibility();
     });
-    $('map-sheet-handle').addEventListener('click', () => {
-      $('schedule-view').classList.toggle('map-tall');
-      setTimeout(() => { if (leafletMap) leafletMap.invalidateSize(); }, 180);
+    mapHandle.addEventListener('click', () => resizeMap(!scheduleView.classList.contains('map-tall')));
+    desktopMap.addEventListener('change', () => {
+      if (currentView === 'schedule') syncMapShellVisibility();
     });
-    window.addEventListener('resize', () => {
+    document.addEventListener('DOMContentLoaded', () => {
       if (currentView === 'schedule') syncMapShellVisibility();
     });
 
@@ -1751,7 +1827,7 @@
 
     function renderDayMap(day) {
       const container = $('day-map-canvas');
-      if (!day || $('day-map-shell').hidden) return;
+      if (!day || mapShell.hidden || scheduleView.hidden) return;
       const pts = day.visits.map(v => ({v, coords: placeCoords[v.place]})).filter(x => x.coords);
       if (!pts.length) return;
       if (typeof window.L !== 'object') {
@@ -1760,9 +1836,10 @@
       }
       if (!leafletMap) {
         container.replaceChildren();
-        leafletMap = L.map(container, {zoomControl: true, attributionControl: false});
+        leafletMap = L.map(container, {zoomControl: true});
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 19
+          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         }).addTo(leafletMap);
         mapLayerGroup = L.layerGroup().addTo(leafletMap);
       }
@@ -1800,7 +1877,7 @@
           if (card) {
             card.classList.add('is-highlighted');
             card.open = true;
-            card.scrollIntoView({behavior:'smooth', block:'center'});
+            revealStop(card.firstElementChild,true);
           }
         });
         mapMarkersByVisit.set(v.id, marker);
@@ -1811,6 +1888,7 @@
         const fitTarget = japanBounds.length ? japanBounds : bounds;
         leafletMap.fitBounds(fitTarget, {padding:[28, 28], maxZoom: 15});
       }
+      mappedDay = day;
     }
     function focusMapVisit(visit) {
       if (!leafletMap || $('day-map-shell').hidden) return;
@@ -1843,14 +1921,7 @@
     const navButtons = [...$('dock').querySelectorAll('[data-view]')];
 
     const dateButtons = days.map(day => {
-      const control = button('', 'date', () => {
-        if (currentDay !== day) {
-          selectDay(day);
-          if (location.hash.startsWith('#itinerary-')) history.replaceState(null, '', shareUrl());
-        }
-        showView('schedule',false);
-        scrollTo(0,0);
-      });
+      const control = button('', 'date', () => navigateDay(day));
       control.dataset.day = day.id;
       control.append(el('span','date-dot'), el('span','date-number',day.id), el('span','date-week',day.weekday));
       $('dates').append(control);
@@ -1909,6 +1980,15 @@
       renderSchedule(day);
       window.tripPlanner?.weather(day);
       updateDayContext();
+      if (scheduleView.classList.contains('map-open')) scheduleScroll.scrollTo({top:0,behavior:'instant'});
+    }
+    function navigateDay(day) {
+      if (currentDay !== day) {
+        selectDay(day);
+        if (location.hash.startsWith('#itinerary-')) history.replaceState(null,'',shareUrl());
+      }
+      showView('schedule',false);
+      scrollScheduleTop('instant');
     }
     $('weather-toggle').addEventListener('click', () => {
       const box = $('day-weather');
@@ -1934,16 +2014,31 @@
       if (view === 'shopping') window.tripPlanner?.renderShopping();
       syncMapPlayback();
       if (changed && focusHeading) {
-        scrollTo(0,0);
-        $(view + '-title').focus({preventScroll:true});
+        if (view === 'schedule') {
+          scrollScheduleTop('instant');
+          const heading = $('schedule-title');
+          (heading.getClientRects().length ? heading : scheduleScroll).focus({preventScroll:true});
+        } else {
+          window.scrollTo({top:0,behavior:'instant'});
+          $(view + '-title').focus({preventScroll:true});
+        }
       }
     }
-    function revealStop(node) {
+    function revealStop(node, center = false) {
       if (!node) return;
       const rect = node.getBoundingClientRect();
-      const top = document.querySelector('.topbar').getBoundingClientRect().bottom;
-      const bottom = document.querySelector('.dock').getBoundingClientRect().top;
-      if (rect.top < top + 5 || rect.bottom > bottom - 5) node.scrollIntoView({block:'start'});
+      const insideMapList = scheduleView.classList.contains('map-open') && scheduleScroll.contains(node);
+      if (insideMapList) {
+        const viewport = scheduleScroll.getBoundingClientRect();
+        if (center || rect.top < viewport.top + 5 || rect.bottom > viewport.bottom - 5) {
+          const offset = center ? Math.max(8,(viewport.height - rect.height) / 2) : 8;
+          scheduleScroll.scrollTo({top:scheduleScroll.scrollTop + rect.top - viewport.top - offset});
+        }
+        return;
+      }
+      const top = headerBar.getBoundingClientRect().bottom;
+      const bottom = dockBar.offsetHeight ? dockBar.getBoundingClientRect().top : window.innerHeight;
+      if (center || rect.top < top + 5 || rect.bottom > bottom - 5) node.scrollIntoView({block:center ? 'center' : 'start'});
     }
     function focusStop(node) {
       if (!node) return;
@@ -1992,7 +2087,7 @@
     /* Horizontal Swipe between Days on Schedule List (when not touching map) */
     let swipeStart = null;
     $('schedule').addEventListener('touchstart', e => {
-      if (e.touches.length !== 1) return;
+      if (e.touches.length !== 1 || document.body.dataset.tripServer === 'viewer') return;
       swipeStart = {x: e.touches[0].clientX, y: e.touches[0].clientY};
     }, {passive: true});
     $('schedule').addEventListener('touchend', e => {
@@ -2004,17 +2099,35 @@
         const idx = days.indexOf(currentDay);
         const nextIdx = dx < 0 ? idx + 1 : idx - 1;
         if (nextIdx >= 0 && nextIdx < days.length) {
-          selectDay(days[nextIdx]);
-          scrollTo({top: 0, behavior: 'smooth'});
+          navigateDay(days[nextIdx]);
         }
       }
     }, {passive: true});
+    $('schedule').addEventListener('touchcancel',() => { swipeStart = null; },{passive:true});
 
     /* Floating Scroll-to-Top */
-    window.addEventListener('scroll', () => {
-      $('scroll-top-btn').hidden = window.scrollY < 380;
-    }, {passive: true});
-    $('scroll-top-btn').addEventListener('click', () => window.scrollTo({top:0, behavior:'smooth'}));
+    function scrollScheduleTop(behavior) {
+      const scroller = scheduleView.classList.contains('map-open') ? scheduleScroll : window;
+      scroller.scrollTo({top:0,behavior});
+      updateScrollTopButton();
+    }
+    function updateScrollTopButton() {
+      const inSchedule = currentView === 'schedule';
+      const split = inSchedule && scheduleView.classList.contains('map-open');
+      const scrolled = (split ? scheduleScroll.scrollTop : window.scrollY) >= 380;
+      let pagerVisible = false;
+      if (scrolled && inSchedule && !$('day-pager').hidden) {
+        const bottom = split ? scheduleScroll.getBoundingClientRect().bottom : dockBar.getBoundingClientRect().top;
+        pagerVisible = $('day-pager').getBoundingClientRect().top < bottom;
+      }
+      $('scroll-top-btn').hidden = !scrolled || pagerVisible;
+    }
+    window.addEventListener('scroll',updateScrollTopButton,{passive:true});
+    scheduleScroll.addEventListener('scroll',updateScrollTopButton,{passive:true});
+    $('scroll-top-btn').addEventListener('click', () => {
+      if (currentView === 'schedule') scrollScheduleTop('auto');
+      else window.scrollTo({top:0});
+    });
 
     /* Local Prep: Checklist + Custom Tasks + Free Memo Board + Useful Links */
     const checklistKey = 'tokyo-yokohama-dec26-checklist-v1';
