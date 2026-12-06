@@ -7,60 +7,30 @@
     narita: {name:'나리타', lat:35.78, lon:140.31, area:'chiba/12211'}
   };
   const cityFor = day => locations[day.id === '17' ? 'yokohama' : day.id === '20' ? 'narita' : 'tokyo'];
-  // Snapshot from the same Open-Meteo daily endpoint used by the refresh button.
   const initialForecast = {
-    "16": {
-        "code": 3,
-        "min": -0.2,
-        "max": 7.4,
-        "rain": 31,
-        "rise": "06:43",
-        "set": "16:29",
-        "at": 1796562573946
-    },
-    "17": {
-        "code": 80,
-        "min": 4.1,
-        "max": 8.3,
-        "rain": 36,
-        "rise": "06:44",
-        "set": "16:30",
-        "at": 1796562573946
-    },
-    "18": {
-        "code": 3,
-        "min": 5.2,
-        "max": 14.7,
-        "rain": 27,
-        "rise": "06:44",
-        "set": "16:29",
-        "at": 1796562573946
-    },
-    "19": {
-        "code": 80,
-        "min": 5.6,
-        "max": 12.8,
-        "rain": 27,
-        "rise": "06:45",
-        "set": "16:30",
-        "at": 1796562573946
-    },
-    "20": {
-        "code": 81,
-        "min": 8.8,
-        "max": 12.0,
-        "rain": 24,
-        "rise": "06:44",
-        "set": "16:28",
-        "at": 1796562573946
-    }
-};
+    "16": {"code": 3, "min": -0.2, "max": 7.4, "rain": 31, "rise": "06:43", "set": "16:29", "at": 1796562573946},
+    "17": {"code": 80, "min": 4.1, "max": 8.3, "rain": 36, "rise": "06:44", "set": "16:30", "at": 1796562573946},
+    "18": {"code": 3, "min": 5.2, "max": 14.7, "rain": 27, "rise": "06:44", "set": "16:29", "at": 1796562573946},
+    "19": {"code": 80, "min": 5.6, "max": 12.8, "rain": 27, "rise": "06:45", "set": "16:30", "at": 1796562573946},
+    "20": {"code": 81, "min": 8.8, "max": 12.0, "rain": 24, "rise": "06:44", "set": "16:28", "at": 1796562573946}
+  };
   const weatherKey = day => 'tokyo-dec26-forecast-' + day.id;
   const fetching = new Set();
   const attempted = new Map();
   const weatherStatus = new Map();
   const stamp = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 
+  function weatherEmoji(code) {
+    if (code === 0) return '☀️';
+    if (code === 1 || code === 2) return '🌤️';
+    if (code === 3) return '☁️';
+    if (code === 45 || code === 48) return '🌫️';
+    if (code >= 95) return '⛈️';
+    if ([71,73,75,77,85,86].includes(code)) return '🌨️';
+    if ([51,53,55,56,57].includes(code)) return '🌦️';
+    if ([61,63,65,66,67,80,81,82].includes(code)) return '🌧️';
+    return '🌤️';
+  }
   function weatherLabel(code) {
     if (code === 0) return '☀️ 맑음';
     if (code === 1 || code === 2) return '🌤️ 구름 조금';
@@ -119,6 +89,14 @@
     if (day !== currentDay) return;
     const city = cityFor(day);
     const row = forecast(day);
+    const toggle = $('weather-toggle');
+    if (toggle) {
+      toggle.replaceChildren(
+        el('span','',weatherEmoji(row.code)),
+        el('span','temps',Math.round(row.min) + '° / ' + Math.round(row.max) + '°')
+      );
+      toggle.setAttribute('aria-label', city.name + ' 날씨 상세 열기');
+    }
     const box = $('day-weather');
     const link = out('', 'https://weathernews.jp/onebox/tenki/' + city.area + '/', 'weather-card');
     const heading = el('span','weather-meta',city.name + ' · ' + day.date);
@@ -176,59 +154,77 @@
     });
     block.append(edit);
   }
+
   $('open-meals').onclick = () => {
     const list = $('meal-list');
     list.replaceChildren();
-    for (const day of days) {
-      const meals = day.visits.filter(visit => ['lunch','dinner'].includes(visit.activity));
-      list.append(el('h3','meal-date',day.date + ' (' + day.weekday + ')'));
+    for (const [idx, day] of days.entries()) {
+      const meals = day.visits.filter(visit => ['lunch','dinner','cafe','snack'].includes(visit.activity));
+      list.append(el('h3','meal-date','Day ' + (idx + 1) + ' · ' + day.date + ' (' + day.weekday + ')'));
       if (!meals.length) list.append(el('p','trip-quiet','예정된 식사 없음'));
       for (const visit of meals) {
         const jump = button('','meal-row',() => {
           $('meal-dialog').close();
           selectDay(day);
+          showView('schedule',false);
           history.replaceState(null,'',shareUrl(visit));
           openVisit(visit.id);
         });
-        jump.append(el('span','',visit.displayTime + ' · ' + activityTypes[visit.activity][1]),el('strong','',visit.label + (visit.status === '식당 미정' ? ' (미정)' : '')),chevron());
+        jump.append(
+          el('span','',visit.displayTime + ' · ' + activityTypes[visit.activity][1] + (visit.status === '식당 미정' ? ' (미정)' : '')),
+          el('strong','',visit.label),
+          chevron()
+        );
         list.append(jump);
       }
     }
     $('meal-dialog').showModal();
   };
 
+  /* Redesigned Shopping List */
   const shopKey = 'tokyo-dec26-shopping-v1';
-  const storeNames = [...new Set(days.flatMap(day => day.visits.flatMap(visit => visit.stores || [])))];
+  const itineraryStores = [...new Set(days.flatMap(day => day.visits.flatMap(visit => visit.stores || [])))];
+  const presetStores = ['돈키호테 신주쿠 동남구점','유니클로 긴자점','무인양품 긴자점','GU','로손','세이조 이시이','아키하바라 라디오회관'];
   const dialog = $('shop-dialog');
   const dialogBody = $('shop-dialog-body');
   let openedStores = new Set();
-  const shared = () => Boolean(document.body.dataset.tripServer);
+  let selectedStoreChip = '';
+
+  const serverMode = () => Boolean(document.body.dataset.tripServer);
+  const serverHasShopping = () => Array.isArray(window.tripSync?.shopping());
+  const useServerShop = () => serverMode() && serverHasShopping();
+
   function shoppingData() {
-    if (!shared()) return readLocal(shopKey,{products:[],stores:[]});
-    return {products:window.tripSync?.shopping() || [],stores:window.tripSync?.stores() || []};
+    if (useServerShop()) {
+      return {products:window.tripSync.shopping() || [],stores:window.tripSync.stores() || []};
+    }
+    const local = readLocal(shopKey,{products:[],stores:[]});
+    return {
+      products: Array.isArray(local?.products) ? local.products : [],
+      stores: Array.isArray(local?.stores) ? local.stores : []
+    };
   }
-  const ready = () => !shared() || Array.isArray(window.tripSync?.shopping());
   function shopNotice(text) {
     const notice = dialog.open ? $('shop-notice') : $('shop-storage');
     if (notice) notice.textContent = text;
   }
   function saveShop(payload,after) {
-    if (!ready()) return;
-    if (shared()) {
+    if (useServerShop()) {
       return window.tripSync.saveShopping(payload,after);
     }
     const data = shoppingData();
     const rows = payload.op === 'store' ? data.stores : data.products;
     const key = payload.op === 'store' ? payload.store : payload.id;
     const index = rows.findIndex(row => row.id === key);
-    if ((payload.rev || 0) !== (rows[index]?.rev || 0)) {
+    if (payload.id && index >= 0 && (payload.rev || 0) !== (rows[index]?.rev || 0)) {
       shopNotice('다른 탭에서 수정했어요. 최신 내용을 열어 다시 시도해 주세요.');
       renderShopping();
       return;
     }
-    if (payload.op === 'remove') rows.splice(index,1);
-    else {
-      const row = {...payload,id:key || crypto.randomUUID(),rev:(payload.rev || 0) + 1};
+    if (payload.op === 'remove') {
+      if (index >= 0) rows.splice(index,1);
+    } else {
+      const row = {...payload,id:key || (crypto.randomUUID ? crypto.randomUUID() : 'p-' + Date.now()),rev:(payload.rev || 0) + 1};
       if (index < 0) rows.push(row); else rows[index] = row;
     }
     try { localStorage.setItem(shopKey,JSON.stringify(data)); }
@@ -236,6 +232,49 @@
     after?.();
     renderShopping();
   }
+
+  /* Quick Inline Add Bar */
+  function buildQuickBar() {
+    const bar = $('shop-quick-bar');
+    if (!bar || bar.childElementCount) return;
+    const form = el('form');
+    form.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;width:100%;align-items:center;';
+    const title = el('input');
+    title.placeholder = '살 물건 빠르게 입력 (예: 동전파스, 호로요이)';
+    title.maxLength = 120;
+    title.required = true;
+    const storeSel = el('select');
+    const allChoices = [...new Set([...presetStores, ...itineraryStores, '기타 매장'])];
+    for (const s of allChoices) storeSel.add(new Option(s, s));
+    const personSel = el('select');
+    for (const p of people) personSel.add(new Option(p.name, p.id));
+    personSel.value = window.tripSync?.member() || people[0].id;
+    const addBtn = el('button','action','추가');
+    addBtn.type = 'submit';
+    form.append(title, storeSel, personSel, addBtn);
+    form.onsubmit = event => {
+      event.preventDefault();
+      const val = title.value.trim();
+      if (!val) return;
+      const storeName = storeSel.value;
+      saveShop({
+        op:'product', rev:0, person:personSel.value, store:storeName,
+        title:val, japanese:'', url:'', barcode:'', photo:'', memo:'', done:false
+      }, () => {
+        openedStores.add(storeName);
+        selectedStoreChip = '';
+        title.value = '';
+      });
+      if (!useServerShop()) {
+        openedStores.add(storeName);
+        selectedStoreChip = '';
+        title.value = '';
+      }
+    };
+    bar.append(form);
+  }
+  buildQuickBar();
+
   function editor(title) {
     $('shop-dialog-title').textContent = title;
     dialogBody.replaceChildren();
@@ -312,7 +351,7 @@
     } finally { URL.revokeObjectURL(url); }
   }
   function productForm(old,store = '') {
-    const form = editor(old ? '품목 수정' : '품목 추가');
+    const form = editor(old ? '품목 수정' : '상세 품목 추가');
     const person = inputField(form,'누구의 품목인가요?','person','','','select');
     for (const p of people) person.add(new Option(p.name,p.id));
     person.value = old?.person || $('shop-person').value || window.tripSync?.member() || people[0].id;
@@ -320,15 +359,23 @@
     title.required = true;
     const shop = inputField(form,'매장','store',old?.store || store,80);
     shop.required = true;
-    shop.placeholder = '목록에서 선택하거나 직접 입력';
-    const choices = el('datalist');
-    choices.id = 'store-suggestions';
-    for (const name of allStores(shoppingData())) choices.append(new Option(name));
-    shop.setAttribute('list',choices.id);
-    form.append(choices);
-    const japanese = inputField(form,'일본어 상품명','japanese',old?.japanese,120);
-    const url = inputField(form,'Payke 또는 상품 링크','url',old?.url,2048);
-    url.placeholder = '복사한 링크 또는 공유 문구 붙여넣기';
+    shop.placeholder = '아래 버튼 선택 또는 직접 입력';
+
+    const presets = el('div','store-preset-row');
+    for (const s of [...new Set([...presetStores, ...itineraryStores])]) {
+      presets.append(button(s, 'store-preset-btn', () => { shop.value = s; }));
+    }
+    form.append(presets);
+
+    const memo = inputField(form,'메모 (옵션 · 수량)','memo',old?.memo,800,'textarea');
+    memo.placeholder = '색상, 수량, 사이즈 등';
+
+    const extra = el('details','item-extra');
+    extra.open = Boolean(old?.japanese || old?.url || old?.barcode || old?.photo);
+    extra.append(el('summary','','일본어명 · 사진 · 바코드 · 링크 (직원 보여주기용)'));
+    const japanese = inputField(extra,'일본어 상품명','japanese',old?.japanese,120);
+    const url = inputField(extra,'Payke 또는 상품 링크','url',old?.url,2048);
+    url.placeholder = '복사한 링크 붙여넣기';
     url.addEventListener('paste',event => {
       const value = event.clipboardData?.getData('text/plain') || '';
       const match = value.match(/https?:\/\/[^\s<>"]+/i);
@@ -339,15 +386,15 @@
       }
     });
     url.type = 'url';
-    const barcode = inputField(form,'JAN 바코드','barcode',old?.barcode,13);
+    const barcode = inputField(extra,'JAN 바코드','barcode',old?.barcode,13);
     barcode.pattern = '([0-9]{8}|[0-9]{13})';
     barcode.inputMode = 'numeric';
     barcode.placeholder = '8자리 또는 13자리';
-    const photo = inputField(form,'상품 사진','photo');
+    const photo = inputField(extra,'상품 사진','photo');
     photo.type = 'file';
     photo.accept = 'image/*';
-    const memo = inputField(form,'품목 메모','memo',old?.memo,800,'textarea');
-    memo.placeholder = '색상, 수량, 옵션 등';
+    form.append(extra);
+
     addSave(form);
     form.onsubmit = async event => {
       event.preventDefault();
@@ -386,6 +433,24 @@
     if (row.url) dialogBody.append(out('상품 링크 열기 ↗',row.url,'link'));
     dialog.showModal();
   }
+  function productMenu(row) {
+    const menu = el('details','row-menu');
+    const toggle = el('summary');
+    toggle.setAttribute('aria-label', row.title + ' 메뉴');
+    const options = el('div','row-options');
+    options.append(
+      button('직원 화면','',() => { menu.open = false; showProduct(row); }),
+      button('수정','',() => { menu.open = false; productForm(row); }),
+      button('삭제','',() => {
+        menu.open = false;
+        if (!confirm(row.title + ' 품목을 삭제할까요?')) return;
+        if (useServerShop()) window.tripSync.removeProduct(row);
+        else saveShop({op:'remove',id:row.id,rev:row.rev});
+      })
+    );
+    menu.append(toggle, options);
+    return menu;
+  }
   function productRow(row) {
     const li = el('li','shop-item');
     const check = el('input');
@@ -400,65 +465,115 @@
     const copy = el('span');
     copy.append(el('strong','',row.title));
     if (row.japanese) copy.append(el('span','jp-name',row.japanese));
-    copy.append(el('small','',people.find(p => p.id === row.person)?.name));
+    const meta = [people.find(p => p.id === row.person)?.name, row.memo].filter(Boolean).join(' · ');
+    if (meta) copy.append(el('small','',meta));
     if (row.photo) {
       const image = el('img');
       image.src = row.photo; image.alt = ''; image.loading = 'lazy';
       show.append(image);
     }
     show.append(copy);
-    const actions = el('div','shop-actions');
-    actions.append(button('수정','trip-text',() => productForm(row)),button('삭제','trip-text',() => {
-      if (!confirm(row.title + ' 품목을 삭제할까요?')) return;
-      if (shared()) window.tripSync.removeProduct(row);
-      else saveShop({op:'remove',id:row.id,rev:row.rev});
-    }));
     li.dataset.bought = String(row.done);
-    li.append(check,show,actions);
+    li.append(check,show,productMenu(row));
     return li;
   }
   function allStores(data) {
-    return [...new Set([...storeNames,...data.products.map(x => x.store),...data.stores.map(x => x.store)])];
+    return [...new Set([...data.products.map(x => x.store),...data.stores.map(x => x.store),...itineraryStores])];
   }
   function renderShopping() {
     const data = shoppingData();
     const person = $('shop-person').value;
+    const statusFilter = $('shop-status-filter').value;
     const term = $('shop-search').value.trim().toLocaleLowerCase();
-    const selected = data.products.filter(row => (!person || person === row.person) &&
-      [row.title,row.store,row.japanese,row.barcode,row.memo].some(text => text?.toLocaleLowerCase().includes(term)));
-    const names = allStores(data).filter(name => (!term && !person) || selected.some(row => row.store === name) || (!person && name.toLocaleLowerCase().includes(term)));
-    $('shop-count').textContent = selected.filter(row => row.done).length + ' / ' + selected.length + '개 구매 · 매장 ' + names.length + '곳';
-    $('add-product').disabled = $('add-store-note').disabled = !ready();
-    $('shop-storage').textContent = shared() ? ready() ? '일행과 함께 쓰는 목록' : '공동 쇼핑 저장소 연결 대기 중' : '이 브라우저에 저장되는 목록';
+
+    const filteredAll = data.products.filter(row =>
+      (!person || person === row.person) &&
+      (statusFilter === 'all' || (statusFilter === 'done' ? row.done : !row.done)) &&
+      [row.title,row.store,row.japanese,row.barcode,row.memo].some(text => text?.toLocaleLowerCase().includes(term))
+    );
+
+    const activeStoreNames = [...new Set([
+      ...data.products.map(x => x.store),
+      ...data.stores.filter(s => s.memo || s.url).map(s => s.store)
+    ])];
+
+    // Store chips bar
+    const chipBar = $('shop-store-chips');
+    chipBar.replaceChildren();
+    if (activeStoreNames.length) {
+      const allChip = button('전체 (' + data.products.length + ')', 'shop-chip' + (!selectedStoreChip ? ' is-active' : ''), () => {
+        selectedStoreChip = ''; renderShopping();
+      });
+      chipBar.append(allChip);
+      for (const name of activeStoreNames) {
+        const count = data.products.filter(p => p.store === name).length;
+        const chip = button(name + (count ? ' ' + count : ''), 'shop-chip' + (selectedStoreChip === name ? ' is-active' : ''), () => {
+          selectedStoreChip = selectedStoreChip === name ? '' : name;
+          renderShopping();
+        });
+        chipBar.append(chip);
+      }
+    }
+
+    const visibleNames = allStores(data).filter(name => {
+      if (selectedStoreChip) return name === selectedStoreChip;
+      if (term) return filteredAll.some(r => r.store === name) || name.toLocaleLowerCase().includes(term);
+      const hasContent = filteredAll.some(r => r.store === name) || (!person && statusFilter === 'all' && data.stores.some(s => s.store === name && (s.memo || s.url)));
+      return hasContent || openedStores.has(name);
+    });
+
+    const totalDone = filteredAll.filter(r => r.done).length;
+    $('shop-count').textContent = totalDone + ' / ' + filteredAll.length + '개 구매 완료 · 활성 매장 ' + activeStoreNames.length + '곳';
+    $('add-product').disabled = $('add-store-note').disabled = false;
+    $('shop-storage').textContent = useServerShop()
+      ? '일행과 실시간 공유되는 쇼핑 목록 (항목 탭 시 일본어 크게 보기)'
+      : serverMode()
+        ? '이 기기에 임시 저장 (공동 쇼핑 서버 연결/업데이트 시 동기화)'
+        : '이 브라우저에 저장되는 목록 (항목 탭 시 일본어 크게 보기)';
+
     const list = $('store-list');
     list.replaceChildren();
-    for (const name of names) {
-      const rows = selected.filter(row => row.store === name);
+    for (const name of visibleNames) {
+      const rows = filteredAll.filter(row => row.store === name);
+      const note = data.stores.find(row => row.store === name);
       const group = el('details','shop-group');
       group.dataset.store = name;
-      group.open = openedStores.has(name) || Boolean(term);
-      group.ontoggle = () => {
-        if (!group.isConnected || term) return;
-        if (group.open) openedStores.add(name); else openedStores.delete(name);
-      };
+      group.open = true;
       const head = el('summary','');
       head.append(el('strong','',name),el('span','store-count',rows.filter(row => row.done).length + '/' + rows.length),chevron());
       const detail = el('div','store-body');
-      const note = data.stores.find(row => row.store === name);
       if (note?.memo) detail.append(el('p','store-memo',note.memo));
-      if (note?.url) detail.append(out('쿠폰·매장 안내 ↗',note.url,'link'));
-      if (ready()) detail.append(button('면세 메모 ' + (note ? '수정' : '쓰기'),'trip-text',() => editStore(name)),button('＋ 품목','trip-text',() => productForm(null,name)));
+      const bar = el('div','store-actions-bar');
+      if (note?.url) bar.append(out('쿠폰·매장 안내 ↗',note.url,'link'));
+      bar.append(
+        button('＋ 품목 추가','trip-text',() => productForm(null,name)),
+        button('면세 메모 ' + (note ? '수정' : '쓰기'),'trip-text',() => editStore(name))
+      );
+      detail.append(bar);
       const items = el('ul');
-      items.append(...rows.map(productRow));
+      if (rows.length) items.append(...rows.map(productRow));
+      else items.append(el('li','pack-empty','아직 담은 품목이 없어요.'));
       detail.append(items);
       group.append(head,detail);
       list.append(group);
     }
-    if (!names.length) list.append(el('p','empty-filter',term ? '검색 결과가 없어요.' : '이 사람의 쇼핑 품목이 아직 없어요.'));
+    if (!visibleNames.length) {
+      const emptyBox = el('div','empty-filter');
+      emptyBox.append(el('p','trip-quiet', term ? '검색 결과가 없어요.' : '아직 담은 쇼핑 품목이 없어요. 위 입력창이나 아래 매장 버튼으로 바로 추가해 보세요.'));
+      const quickStores = el('div','store-preset-row');
+      quickStores.style.marginTop = '8px';
+      for (const s of presetStores) {
+        quickStores.append(button('＋ ' + s, 'store-preset-btn', () => productForm(null, s)));
+      }
+      emptyBox.append(quickStores);
+      list.append(emptyBox);
+    }
   }
   function openStore(name) {
     openedStores.add(name);
+    selectedStoreChip = '';
     $('shop-person').value = '';
+    $('shop-status-filter').value = 'all';
     $('shop-search').value = '';
     showView('shopping');
     const group = [...$('store-list').children].find(node => node.dataset.store === name);
@@ -466,12 +581,18 @@
   }
   for (const p of people) $('shop-person').add(new Option(p.name,p.id));
   $('shop-person').onchange = renderShopping;
+  $('shop-status-filter').onchange = renderShopping;
   $('shop-search').oninput = renderShopping;
-  $('add-product').onclick = () => productForm(null);
+  $('add-product').onclick = () => productForm(null, selectedStoreChip);
   $('add-store-note').onclick = () => {
-    const form = editor('매장 메모');
-    const name = inputField(form,'매장명','store','',80);
+    const form = editor('매장 면세·쿠폰 메모');
+    const name = inputField(form,'매장명','store',selectedStoreChip,80);
     name.required = true;
+    const presets = el('div','store-preset-row');
+    for (const s of [...new Set([...presetStores, ...itineraryStores])]) {
+      presets.append(button(s, 'store-preset-btn', () => { name.value = s; }));
+    }
+    form.append(presets);
     const next = el('button','action','메모 열기');
     next.type = 'submit';
     form.append(next);
@@ -483,11 +604,10 @@
   };
   window.tripPlanner = {weather,attachLocalNote,renderShopping,openStore,shopNotice};
   window.addEventListener('storage',event => {
-    if (!shared() && event.key === shopKey) renderShopping();
+    if (!useServerShop() && event.key === shopKey) renderShopping();
   });
-  // The inline page has already selected the initial date before deferred scripts run.
   document.addEventListener('DOMContentLoaded',() => {
-    if (!shared()) {
+    if (!serverMode()) {
       const linkedVisit = activeVisit;
       renderSchedule(currentDay);
       if (linkedVisit) openVisit(linkedVisit);
