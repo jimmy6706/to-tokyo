@@ -75,7 +75,7 @@
       // Keep the room key out of copied addresses, and retain any date or place in the link.
       saveLocal(roomStorage, room);
       const target = fragment.get('at') || '';
-      const route = /^(itinerary-(16|17|18|19|20)(\/[a-z0-9-]+)?|todo|bookings|transport|trip-map)$/.test(target)
+      const route = /^(itinerary-(16|17|18|19|20)(\/[a-z0-9-]+)?|todo|bookings|transport|trip-map|shopping)$/i.test(target)
         ? '#' + target : '';
       history.replaceState(null, '', location.pathname + location.search + route);
       if (route) openLocation();
@@ -127,7 +127,7 @@
     const place = placeKey(visit);
     const notes = (state?.notes || []).filter(note => note.place === place && (!note.visit || note.visit === key));
     const override = state?.guides?.find(guide => guide.id === key);
-    const text = override?.text ?? (visit.flight ? '' : visit.description);
+    const text = override?.text ?? visit.description;
     if (text) notes.unshift({id:key,visit:key,place,text,guide:true,rev:0,...override});
     return notes;
   }
@@ -136,6 +136,13 @@
   }
   function message(text) {
     status = text;
+    if (byId('shop-dialog')?.open) {
+      const notice = byId('shop-notice');
+      if (notice) {
+        notice.textContent = text;
+        if (retry) notice.append(button('다시 시도','trip-text',retry));
+      }
+    }
     for (const node of document.querySelectorAll('[data-trip-status]')) {
       const quiet = ['', '저장소에 연결됨', '저장됨'].includes(status);
       node.hidden = quiet && !retry && !undo;
@@ -205,14 +212,16 @@
   }
   async function refresh(force = false) {
     let snapshot = await api('state' + (!force && state ? '?since=' + state.version : ''));
-    if (snapshot?.auth.role === 'member' && !snapshot.seeded) {
+    if (snapshot?.auth.role === 'member' && snapshot.planSeeded === false) {
       const items = [...legacy.values()].map(({id,title,stage,detail}) => ({id,title,stage,detail}));
-      await api('action',{op:'seed',items,requestId:crypto.randomUUID()});
+      await api('action',{op:'seedPlan',items,requestId:crypto.randomUUID()});
       snapshot = await api('state');
     }
     if (!snapshot || (state && snapshot.version < state.version)) return;
     const oldOutfits = JSON.stringify(state?.outfits);
+    const shopChanged = JSON.stringify([state?.shopping,state?.stores]) !== JSON.stringify([snapshot.shopping,snapshot.stores]);
     state = snapshot;
+    if (shopChanged) window.tripPlanner?.renderShopping();
     renderPrep();
     for (const view of noteViews.values()) paintNotes(view);
     if (board) paintNotes(board);
@@ -224,7 +233,7 @@
     if (sharedPanelRefresh) sharedPanelRefresh();
   }
   async function write(payload, after, requestId = crypto.randomUUID()) {
-    if (inflight) return;
+    if (inflight) { message('다른 항목을 저장하고 있어요. 잠시 후 다시 시도해 주세요.'); return; }
     inflight = true;
     retry = null;
     undo = null;
@@ -470,6 +479,10 @@
   function paintNotes(view) {
     const {day,visit,list,badge} = view;
     const notes = visit ? notesHere(day,visit) : state.notes.filter(note => note.place === 'trip-board');
+    if (visit) {
+      const preview = view.preview;
+      if (preview) preview.textContent = notes.find(note => note.guide)?.text || notes[0]?.text || '';
+    }
     if (badge) {
       const contributed = notes.filter(note => !note.guide || note.rev > 0).length;
       badge.hidden = !contributed;
@@ -514,10 +527,11 @@
     block.append(head,list,editor);
     return view;
   }
-  function attachNote(day,visit,meta,body) {
+  function attachNote(day,visit,meta,body,preview) {
     if (!state || !day || noteViews.has(noteKey(day,visit))) return;
     const block = el('section','trip-notes');
     const view = noteSection(block,day,visit);
+    view.preview = preview;
     body.append(block);
     meta.append(view.badge);
     noteViews.set(noteKey(day,visit),view);
@@ -859,6 +873,10 @@
     saveOutfit(person,outfit) {
       if (self() === person) write({op:'outfit',outfit});
     },
+    shopping:() => state?.shopping,
+    stores:() => state?.stores,
+    saveShopping:write,
+    removeProduct:entry => remove('product',entry),
     attachNote,
     share
   };
