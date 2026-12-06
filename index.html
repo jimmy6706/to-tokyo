@@ -277,7 +277,6 @@
     /* Move Rows along the rail */
     .schedule > .move-row {
       position: relative; margin: 0 0 3px 36px;
-      --move-side: 66px;
     }
     .move-row-dist {
       position: absolute; left: -36px; top: 22px; transform: translateY(-50%); z-index: 1;
@@ -286,16 +285,10 @@
     .move[open] { border-color: #c9d3e1; background: var(--surface); }
     .move-summary {
       position: relative; display: grid; place-items: center;
-      min-height: 42px; padding: 5px var(--move-side); border-radius: 11px;
+      min-height: 42px; padding: 5px 12px; border-radius: 11px;
       color: var(--blue); font-size: .79rem; text-align: center;
     }
-    .move-summary:hover .move-open-label { text-decoration: underline; }
-    .move-open-label {
-      position: absolute; right: 4px; top: 0; height: 42px; width: var(--move-side);
-      display: flex; align-items: center; justify-content: center; gap: 3px;
-      font-size: .74rem; font-weight: 750; white-space: nowrap;
-    }
-    .move[open] :is(.move-route-text,.move-open-label) { display: none; }
+    .move[open] .move-route-text { display: none; }
     .move-group { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; max-width: 100%; }
     .move-group .chevron { flex: none; }
     .move-copy { min-width: 0; display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 0 5px; }
@@ -308,7 +301,6 @@
     .route-path li:not(:last-child)::after { content: "→"; margin-left: 6px; color: var(--muted); }
     .route-path li:last-child { color: var(--blue); font-weight: 740; }
     @media (max-width: 359px) {
-      .schedule > .move-row { --move-side: 58px; }
       .move-group { gap: 4px; }
     }
 
@@ -646,7 +638,10 @@
     <section id="shopping-view" aria-labelledby="shopping-title" hidden>
       <div class="trip-heading">
         <h1 id="shopping-title" tabindex="-1">쇼핑 리스트</h1>
-        <button class="action" id="add-product" type="button">＋ 품목 추가</button>
+        <div class="trip-controls">
+          <a class="link" id="shop-payke" href="https://apps.apple.com/kr/app/id1040452788" target="_blank" rel="noopener noreferrer">Payke 앱 <span class="external-mark" aria-hidden="true">↗</span></a>
+          <button class="action" id="add-product" type="button">＋ 품목 추가</button>
+        </div>
       </div>
       <p id="shop-storage" class="trip-quiet"></p>
       <div class="shop-quick-bar" id="shop-quick-bar"></div>
@@ -715,11 +710,11 @@
         <section class="info-card">
           <div class="info-card-head">
             <h2>간편 엔화 계산 &amp; 긴급</h2>
-            <span class="badge" id="fx-rate">¥100 ≈ ₩920</span>
+            <span class="badge" id="fx-rate">¥100 ≈ ₩830</span>
           </div>
           <div class="fx-calc">
             <label style="font-size:.82rem;font-weight:700">¥ <input id="fx-jpy" type="number" inputmode="numeric" value="1000" min="0" step="100"></label>
-            <span class="fx-result" id="fx-krw">≈ 9,200원</span>
+            <span class="fx-result" id="fx-krw">≈ 8,300원</span>
           </div>
           <div class="fx-chips">
             <button type="button" class="fx-chip" data-jpy="500">¥500</button>
@@ -1574,9 +1569,7 @@
       }
       const group = el('span','move-group');
       group.append(svgIcon(move.mode === 'walk' ? 'walk' : 'train', 14), copy, chevron());
-      const openLabel = el('span','move-open-label');
-      openLabel.append(svgIcon('nav',13),'길찾기');
-      summary.append(group,openLabel);
+      summary.append(group);
 
       const body = el('div','move-detail');
       const path = el('ol','route-path');
@@ -2455,7 +2448,8 @@
     });
     const fxKey = 'tokyo-dec26-jpy-krw';
     const savedFx = readLocal(fxKey,null);
-    let exchange = Number.isFinite(savedFx?.rate) && savedFx.rate > 0 ? savedFx : {rate:9.2};
+    const refreshFxButton = $('refresh-fx');
+    let exchange = Number.isFinite(savedFx?.rate) && savedFx.rate > 0 ? savedFx : {rate:8.3};
     function updateFx(val = $('fx-jpy').value) {
       const num = Number(val) || 0;
       $('fx-krw').textContent = '≈ ' + Math.round(num * exchange.rate).toLocaleString('ko-KR') + '원';
@@ -2465,10 +2459,9 @@
       $('fx-status').textContent = [exchange.date ? exchange.date + ' 기준 · Frankfurter' : '기본 예상 환율',status].filter(Boolean).join(' · ');
       updateFx();
     }
-    showFx();
-    $('refresh-fx').addEventListener('click',async () => {
-      const control = $('refresh-fx');
-      control.disabled = true;
+    async function refreshFx() {
+      if (refreshFxButton.disabled) return;
+      refreshFxButton.disabled = true;
       showFx('조회 중');
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(),8000);
@@ -2484,9 +2477,14 @@
         showFx(exchange.date ? '갱신 실패 · 저장된 환율' : '갱신 실패');
       } finally {
         clearTimeout(timer);
-        control.disabled = false;
+        refreshFxButton.disabled = false;
       }
-    });
+    }
+    refreshFxButton.addEventListener('click',refreshFx);
+    refreshFx();
+    if (/Android/i.test(navigator.userAgent)) {
+      $('shop-payke').href = 'https://play.google.com/store/apps/details?id=jp.co.payke.Payke1';
+    }
     $('fx-jpy').addEventListener('input', e => updateFx(e.target.value));
     document.querySelectorAll('.fx-chip').forEach(btn => {
       btn.addEventListener('click', () => {
