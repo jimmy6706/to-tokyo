@@ -13,6 +13,7 @@ const categories = new Set(['personal','shared','todo']);
 const itemVisibleTo = (item, member) => item.kind !== 'personal' || item.author === member;
 const dayIds = new Set(['16','17','18','19','20']);
 const seedIds = new Set(['yoko-dinner','airbnb-store','saturday-option','shopping-time']);
+const planSeedIds = new Set(['shinjuku-dinner','airbnb-store','return-ticket','shopping-time']);
 const dayMs = 86400000;
 const cookieName = 'tokyo_trip_session';
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -80,6 +81,7 @@ export function createStore(path) {
     saveRequest:db.prepare('INSERT INTO requests VALUES(?,?,?)'),
     version:db.prepare("SELECT value FROM metadata WHERE key='version'"),
     seeded:db.prepare("SELECT 1 FROM metadata WHERE key='seeded'"),
+    planSeeded:db.prepare("SELECT 1 FROM metadata WHERE key='plan-seeded-dec06'"),
     bump:db.prepare("UPDATE metadata SET value=value+1 WHERE key='version'"),
     pending:db.prepare("SELECT id, member, expires FROM invites WHERE kind='member' AND used IS NULL AND revoked IS NULL AND expires>? ORDER BY expires DESC")
   };
@@ -159,7 +161,7 @@ export function createStore(path) {
     const items = list('item').filter(item => itemVisibleTo(item,auth.id));
     const visibleItems = new Set(items.map(item => item.id));
     const checks = list('check').filter(check => visibleItems.has(check.item) && (!check.person || check.person === auth.id));
-    return {version,auth,seeded:!!statements.seeded.get(),people:members,notes,guides,items,checks,links:list('link'),outfits:list('outfit'),
+    return {version,auth,shopping:list('product'),stores:list('store'),planSeeded:!!statements.planSeeded.get(),seeded:!!statements.seeded.get(),people:members,notes,guides,items,checks,links:list('link'),outfits:list('outfit'),
       invitations:auth.isOwner ? statements.pending.all(Date.now()) : []};
   }
   function mutate(auth, payload) {
@@ -198,20 +200,49 @@ export function createStore(path) {
         return row;
       }
       function change() {
-        if (op === 'seed') {
-          const seen = statements.seeded.get();
-          if (seen) return {};
-          if (!Array.isArray(payload.items) || payload.items.length !== seedIds.size) invalid();
+        if (op === 'seed' || op === 'seedPlan') {
+          const revised = op === 'seedPlan';
+          if (revised ? statements.planSeeded.get() : statements.seeded.get()) return {};
+          const expected = revised ? planSeedIds : seedIds;
+          if (!Array.isArray(payload.items) || payload.items.length !== expected.size) invalid();
           const keys = new Set();
           for (const item of payload.items) {
-            if (!seedIds.has(item.id) || keys.has(item.id)) invalid();
+            if (!expected.has(item.id) || keys.has(item.id)) invalid();
             keys.add(item.id);
             const key = 'legacy-' + item.id;
+            const previous = read('item',key);
+            if (previous && (previous.rev !== 1 || previous.by)) continue;
             write('item',key,{id:key, kind:'todo',title:line(item.title,120,true),detail:line(item.detail,600),
-              stage:line(item.stage,20), qty:1, assignee:'', by:'',updated:now,rev:1});
+              stage:line(item.stage,20), qty:1, assignee:'', by:'',updated:now,rev:(previous?.rev || 0)+1});
           }
-          db.prepare("INSERT INTO metadata VALUES('seeded',1)").run();
+          if (revised) {
+            for (const key of ['legacy-yoko-dinner','legacy-saturday-option']) {
+              const old = read('item',key);
+              if (old?.rev === 1 && !old.by && !read('check',key + ':')) write('item',key,{...old,deleted:true,rev:2});
+            }
+            db.prepare("INSERT INTO metadata VALUES('plan-seeded-dec06',1)").run();
+          }
+          db.prepare("INSERT OR IGNORE INTO metadata VALUES('seeded',1)").run();
           return {};
+        }
+        if (op === 'product') {
+          const old = payload.id ? revision('product',payload.id) : null;
+          if (!Object.hasOwn(members,payload.person) || typeof payload.done !== 'boolean') invalid();
+          const photo = line(payload.photo,64000);
+          if (photo && !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(photo)) invalid();
+          const barcode = line(payload.barcode,13);
+          if (barcode && !/^(?:\d{8}|\d{13})$/.test(barcode)) invalid('JAN 바코드는 8자리 또는 13자리 숫자예요.');
+          return record('product',{person:payload.person,store:line(payload.store,80,true),title:line(payload.title,120,true),
+            japanese:line(payload.japanese,120),barcode,photo,url:payload.url ? externalUrl(payload.url) : '',
+            memo:line(payload.memo,800),done:payload.done},old);
+        }
+        if (op === 'store') {
+          const name = line(payload.store,80,true);
+          const old = read('store',name);
+          if (payload.rev !== (old?.rev || 0)) conflict();
+          const row = {id:name,store:name,memo:line(payload.memo,800),url:payload.url ? externalUrl(payload.url) : '',rev:payload.rev+1};
+          write('store',name,row);
+          return row;
         }
         if (op === 'item') {
           const old = payload.id ? revision('item',payload.id) : null;
@@ -262,7 +293,7 @@ export function createStore(path) {
         }
         if (op === 'remove' || op === 'restore') {
           const scope = payload.scope;
-          if (!['item','note','link'].includes(scope)) invalid();
+          if (!['item','note','link','product'].includes(scope)) invalid();
           const old = revision(scope,payload.id,op === 'restore');
           if (scope === 'note' && old.author !== member) deny();
           if (op === 'restore' && (!old.deleted || old.by !== member)) deny();
@@ -298,7 +329,7 @@ export function createStore(path) {
       }
     });
   }
-  return {issue,joinInvite,authenticate,state,mutate,profileOutfits:() => list('outfit').map(({id,outfit}) => ({id,outfit})),logout:raw=>statements.logout.run(digest(raw || '')),db};
+  return {issue,joinInvite,authenticate,state,mutate,version:() => statements.version.get().value,profileOutfits:() => list('outfit').map(({id,outfit}) => ({id,outfit})),logout:raw=>statements.logout.run(digest(raw || '')),db};
 }
 
 export function createTripServer({database, origin = '', pagesUrl = '', roomKey = ''}) {
@@ -312,6 +343,7 @@ export function createTripServer({database, origin = '', pagesUrl = '', roomKey 
   const viewerHtml = html.replace('data-trip-server="member"','data-trip-server="viewer"').replaceAll(/birth:'[\d-]+'/g,"birth:''")
     .replace(/airbnb:'[^']+'/, "airbnb:'JR 田端駅 南口'");
   const assets = new Map([
+    ['/trip-planner.js',[readFileSync(join(core,'trip-planner.js')),'text/javascript; charset=utf-8']],
     ['/stage2.js',[readFileSync(join(core,'stage2.js')),'text/javascript; charset=utf-8']],
     ['/stage2.css',[readFileSync(join(core,'stage2.css')),'text/css; charset=utf-8']]
   ]);
@@ -374,9 +406,8 @@ export function createTripServer({database, origin = '', pagesUrl = '', roomKey 
         }
         if (url.pathname === '/api/state') {
           if (!auth) return send(401,{error:pagesRequest ? '일행에게 받은 공동 편집 링크를 다시 열어 주세요.' : '초대 링크로 들어와 주세요.'});
-          const snapshot = store.state(auth);
-          if (url.searchParams.get('since') === String(snapshot.version)) return res.writeHead(204).end();
-          return send(200,snapshot);
+          if (url.searchParams.get('since') === String(store.version())) return res.writeHead(204).end();
+          return send(200,store.state(auth));
         }
         if (['/','/index.html'].includes(url.pathname)) {
           const page = !auth ? guestHtml : auth.role === 'viewer' ? viewerHtml : html;
@@ -389,7 +420,7 @@ export function createTripServer({database, origin = '', pagesUrl = '', roomKey 
         let length = 0;
         for await (const chunk of req) {
           length += chunk.length;
-          if (length > 24000) throw new Failure(413,'입력 내용이 너무 길어요.');
+          if (length > 90000) throw new Failure(413,'입력 내용이 너무 길어요.');
           chunks.push(chunk);
         }
         let body;
