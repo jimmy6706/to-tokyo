@@ -793,6 +793,10 @@
     const urls = {
       kirin: 'https://www.kirin.co.jp/experience/factory/yokohama/event/is20.html',
       market: 'https://www.yokohama-akarenga.jp/christmas/',
+      marketBlog: 'https://blog.naver.com/zzangzy92/224497806566',
+      yokohamaNight: 'https://blog.naver.com/xlxwl/224497261893',
+      marunouchiLights: 'https://blog.naver.com/miracle1116_/224488725282',
+      shinMaruTerrace: 'https://visit-chiyoda.tokyo/app/spot/detail/999',
       araiya: 'https://www.araiya.co.jp/shop-menu/bankokubashi.html',
       yorunoyo: 'https://yorunoyo.yokohama/en/contents/highlight/',
       shizuku: 'https://shizuku-hotel.jp/uenoekimae/faq.html',
@@ -961,7 +965,7 @@
         stop('도착 후','lodging','capsule','시즈쿠 체크인','늦은 시간에 도착하므로 막차와 프런트 연락 시간을 확인해요.',{links:[['호텔 안내',urls.shizuku]]})
       ]},
       {id:'17', date:'12/17', weekday:'목', title:'요코하마와 도쿄역', area:'kirin',
-        note:'요코하마에서 점심과 마켓을 즐긴 뒤 도쿄역 야경을 봐요. 다바타 숙소 체크인은 21:00까지예요.', events:[
+        note:'맑으면 아카렌가에서 야경까지, 비가 오면 일찍 도쿄로 돌아와요. 우에노에서 짐을 찾고 21:00까지 다바타에 체크인해요.', events:[
         stop('08:30','lodging','capsule','시즈쿠 체크아웃','캐리어를 프런트에 맡기고 저녁 수령 시각을 확인해요.',{links:[['짐 보관 안내',urls.shizuku]]}),
         stop('08:50','transit','ueno','우에노 출발','JR 신코야스역을 거쳐 기린맥주공장으로 가요.',{links:[route('ueno','kirin','transit')]}),
         move('ueno','kirin','trainWalk','약 55~65분','우에노역 → 신코야스역 → 기린맥주공장',{compact:true}),
@@ -969,17 +973,26 @@
         move('kirin','araiya','trainWalk','약 45~60분','기린 → 신코야스역 → 간나이역 → 아라이야'),
         stop('12:40–12:50','lunch','araiya','아라이야 만국교점','이 시간에 도착하는 게 목표예요. 11:00 오픈, 점심 주문 마감 14:00. 정식은 예약할 수 있어 현장 대기가 있을 수 있어요.',{links:[['공식 메뉴',urls.araiya]]}),
         stop('점심 후','walk','bankoku','만국교','다리를 건너 아카렌가 파크 방향으로 걸어요.'),
-        stop('오후','market','redbrick','아카렌가 파크','크리스마스 마켓은 11:00 오픈. 낮에 둘러보며 입장료가 있어요.',{links:[['마켓 안내',urls.market]]}),
+        stop('오후~해 질 무렵','market','redbrick','아카렌가 파크 · 요코하마 야경','맑으면 야경까지, 비가 오면 일찍 복귀해요.',{
+          condition:'맑으면 마켓 점등 후 야경 · 비가 오면 일찍 복귀',
+          links:[['마켓 안내',urls.market],['마켓 후기 (블로그)',urls.marketBlog],['요코하마 야경 후기 (블로그)',urls.yokohamaNight]]
+        }),
         move('redbrick','tokyoStation','trainWalk','약 45~55분','아카렌가 → 사쿠라기초/요코하마 → 도쿄역',{compact:true}),
-        stop('16:00 전후','transit','tokyoStation','도쿄 복귀','요코하마에서 돌아와 도쿄역에 바로 내려요.',{links:[route('redbrick','tokyoStation','transit')]}),
-        stop('복귀 후','show','marunouchi','마루노우치 일루미네이션','도쿄역 앞에서 16:00부터 점등해요.'),
-        stop('저녁','visit','shinMaru','신마루빌딩','7층에서 도쿄역 야경을 봐요. 23:00까지 운영해요.'),
+        stop('날씨에 따라','transit','tokyoStation','도쿄역 복귀','야경을 보고 천천히 돌아와도 돼요. 비가 와서 일찍 출발한다면 16:00 전후 도착을 기준으로 잡아요.',{
+          links:[route('redbrick','tokyoStation','transit','도쿄역으로'),route('tokyoStation','capsule','transit','우에노 짐 찾으러 가기')]
+        }),
+        stop('복귀 후','show','marunouchi','마루노우치 일루미네이션','신마루빌딩 가는 길에만 잠깐 봐요. 16:00부터 불이 켜지지만 따로 찾아가거나 기다릴 필요는 없어요.',{
+          optional:true,links:[['마루노우치 후기',urls.marunouchiLights]]
+        }),
+        stop('저녁','visit','shinMaru','신마루빌딩 7층 테라스','도쿄역 야경은 여기서 봐요. 평일에는 23:00까지 열지만 강풍이 불면 닫을 수 있어요.',{
+          links:[['테라스 안내',urls.shinMaruTerrace],route('shinMaru','capsule','transit','우에노로 바로 가기')]
+        }),
         move('shinMaru','radio','train','JR 약 5분','도쿄역 → 아키하바라 (선택)',{compact:true}),
         stop('선택','shop','radio','아키하바라','20:00 마감. 캐리어 수령과 21:00 체크인에 맞춰 들러요.',{optional:true,stores:['아키하바라 라디오회관']}),
         move('radio','capsule','train','JR 약 5분','아키하바라/도쿄 → 우에노',{compact:true}),
         stop('저녁','lodging','capsule','시즈쿠 캐리어 픽업','프런트에서 짐을 찾고 다바타역으로 가요.'),
         move('capsule','tabataNorth','trainWalk','JR 약 10분','우에노 → 다바타역 북쪽 출구'),
-        stop('21:00까지','lodging','airbnb','에어비앤비 체크인','숙소에서 21:00까지 체크인을 요청했어요. 다바타역 북쪽 출구 엘리베이터를 이용해요.',{visitId:'tabataSouth',links:[route('tabataNorth','airbnb','walking')]}),
+        stop('21:00까지','lodging','airbnb','에어비앤비 체크인','숙소에서 21:00까지 체크인을 요청했어요. 다바타역 북쪽 출구 엘리베이터를 이용해요.',{visitId:'tabataSouth',condition:'먼저 우에노에서 짐 찾기',links:[route('tabataNorth','airbnb','walking')]}),
         stop('체크인 후','shop','tabataNorth','마트·편의점 장보기','마루에츠는 24:00까지, 세이조 이시이는 22:00까지. 로손·패밀리마트는 24시간이에요.',{stores:['마루에츠','세이조 이시이','로손','패밀리마트'],mapLabel:'다바타역 지도'})
       ]},
       {id:'18', date:'12/18', weekday:'금', title:'아사쿠사에서 롯폰기까지', area:'asakusa',
@@ -1585,6 +1598,8 @@
     const tripHints = {
       '17/kirin':['신코야스역에서 공장까지 도보 약 20분이에요. 역에서 내린 뒤의 시간도 남겨 두세요.','공장 가는 길','https://www.kirin.co.jp/experience/factory/yokohama/access/'],
       '17/araiya':['공식 안내에 따르면 정식만 주문할 경우 좌석 예약을 받지 않아요. 점심 주문은 14:00 마감이에요.','예약 조건',urls.araiya],
+      '17/redbrick':['마켓은 11:00~22:00 운영하며 일부 구역만 무료예요. 16:00에 불이 켜지면 마켓을 둘러보고 바닷가에서 야경을 잠깐 봐요.'],
+      '17/tokyoStation':['21:00 다바타 체크인이 우선이에요. 시간이 빠듯하면 도쿄역 야경과 아키하바라는 건너뛰고 우에노에서 짐부터 찾아요.'],
       '17/radio':['늦어지면 우에노에서 짐을 먼저 찾아요. 다바타 체크인 마감은 21:00예요.'],
       '18/tabataSouth':['08:15에 출발하면 이동에 잡아 둔 25분만으로도 08:40 도착이에요. 숙소에서 역까지 걸을 시간도 필요해요.'],
       '18/ginzaTsutaya':['서점 공식 안내는 10:30~21:00로, 기존 메모의 폐점 시각과 달라요.','매장 안내','https://store.tsite.jp/ginza/access/'],

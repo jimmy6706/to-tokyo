@@ -13,7 +13,7 @@
   const attempted = new Map();
   const weatherStatus = new Map();
   const stamp = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-  const hours = {16:[19,21,23],17:[10,13,15],18:[8,16,19],19:[10,17,21],20:[8,9,11]};
+  const hours = {16:[19,21,23],17:[10,15,17],18:[8,16,19],19:[10,17,21],20:[8,9,11]};
   const forecastAge = 6 * 3600000;
   function weatherLabel(code) {
     if (code === 0) return '☀️ 맑음';
