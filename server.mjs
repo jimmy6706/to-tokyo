@@ -250,7 +250,7 @@ export function createStore(path) {
           if (photo && !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(photo)) invalid();
           const barcode = line(payload.barcode,13);
           if (barcode && !/^(?:\d{8}|\d{13})$/.test(barcode)) invalid('JAN 바코드는 8자리 또는 13자리 숫자예요.');
-          return record('product',{person:payload.person,store:line(payload.store,80,true),title:line(payload.title,120,true),
+          return record('product',{author:old ? old.author : member,person:payload.person,store:line(payload.store,80,true),title:line(payload.title,120,true),
             japanese:line(payload.japanese,120),barcode,photo,url:payload.url ? externalUrl(payload.url) : '',
             memo:line(payload.memo,800),done:payload.done},old);
         }
@@ -271,7 +271,7 @@ export function createStore(path) {
           const qty = kind === 'shared' ? payload.qty : 1;
           if (!Number.isInteger(qty) || qty < 1 || qty > 999) invalid('수량은 1~999개로 입력해 주세요.');
           const data = {kind,assignee,qty,title:line(payload.title,120,true),detail:line(payload.detail,600)};
-          if (kind === 'personal') data.author = member;
+          if (!old || kind === 'personal') data.author = member;
           return record('item',data,old);
         }
         if (op === 'check') {
@@ -357,14 +357,19 @@ export function createTripServer({database, origin = '', pagesUrl = '', roomKey 
   const pagesOrigin = pagesUrl ? new URL(pagesUrl).origin : '';
   const roomDigest = roomKey ? Buffer.from(digest(roomKey), 'hex') : null;
   const store = createStore(database);
-  const html = readFileSync(join(core,'index.html'),'utf8').replace('<body>', '<body data-trip-server="member">');
+  const html = readFileSync(join(core,'index.html'),'utf8').replace('<body>', '<body data-trip-server="member" data-session-page>');
   const viewerHtml = html.replace('data-trip-server="member"','data-trip-server="viewer"').replaceAll(/birth:'[\d-]+'/g,"birth:''")
-    .replace(/airbnb:'[^']+'/, "airbnb:'JR 田端駅 南口'");
+    .replace(/airbnb:'[^']+'/, "airbnb:'JR 田端駅 南口'")
+    .replace(/airbnbListing: '[^']+'/, "airbnbListing: 'https://www.airbnb.com/'")
+    .replace(/airbnb:\[[0-9.,]+\]/, 'airbnb:[35.7366,139.7615]');
   const voucherPage = [readFileSync(join(core,'vouchers/index.html')),'text/html; charset=utf-8'];
   const assets = new Map([
     ['/vouchers/',voucherPage],
     ['/vouchers/index.html',voucherPage],
     ['/vouchers/sw.js',[readFileSync(join(core,'vouchers/sw.js')),'text/javascript; charset=utf-8']],
+    ['/route-map.js',[readFileSync(join(core,'route-map.js')),'text/javascript; charset=utf-8']],
+    ['/vendor/leaflet/leaflet.js',[readFileSync(join(core,'vendor/leaflet/leaflet.js')),'text/javascript; charset=utf-8']],
+    ['/vendor/leaflet/leaflet.css',[readFileSync(join(core,'vendor/leaflet/leaflet.css')),'text/css; charset=utf-8']],
     ['/trip-planner.js',[readFileSync(join(core,'trip-planner.js')),'text/javascript; charset=utf-8']],
     ['/stage2.js',[readFileSync(join(core,'stage2.js')),'text/javascript; charset=utf-8']],
     ['/stage2.css',[readFileSync(join(core,'stage2.css')),'text/css; charset=utf-8']]
@@ -382,7 +387,8 @@ export function createTripServer({database, origin = '', pagesUrl = '', roomKey 
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','no-referrer');
     res.setHeader('X-Frame-Options','DENY');
-    const url = new URL(req.url,localOrigin);
+    let url;
+    try { url = new URL(req.url,localOrigin); } catch { return res.writeHead(400).end(); }
     const roomRoute = ['/api/state','/api/action','/api/profiles'].includes(url.pathname);
     const requestOrigin = req.headers.origin;
     const pagesRequest = Boolean(pagesOrigin && roomRoute && requestOrigin === pagesOrigin);

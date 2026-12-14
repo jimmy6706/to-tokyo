@@ -1,0 +1,312 @@
+"""Run with python3 tests/smoke.py [chromium|webkit]. Playwright is only a test dependency."""
+from pathlib import Path
+import json, os, subprocess, sys, re
+from playwright.sync_api import sync_playwright, expect
+
+engine = sys.argv[1] if len(sys.argv)>1 else 'chromium'
+fixture = subprocess.Popen(['node', str(Path(__file__).with_name('fixture.mjs'))], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+urls = json.loads(fixture.stdout.readline())
+errors = []
+shots = os.environ.get('TRIP_SHOTS')
+
+def snap(p,name):
+    if shots:
+        p.wait_for_timeout(300)
+        p.screenshot(path=str(Path(shots)/(name+'.png')))
+
+def intercept(route):
+    url = route.request.url
+    if url.startswith('http://127.0.0.1:'):
+        return route.continue_()
+    if url.startswith('https://api.open-meteo.com/'):
+        date = re.search('start_date=([0-9-]+)',url)[1]
+        return route.fulfill(json={'timezone':'Asia/Tokyo','daily':{'time':[date],'weather_code':[2],
+            'temperature_2m_min':[2],'temperature_2m_max':[16],'sunrise':[date+'T06:44'],'sunset':[date+'T16:29'],
+            'precipitation_probability_max':[33]},'hourly':{'time':[date+f'T{i:02}:00' for i in range(24)],
+            'temperature_2m':[10]*24,'apparent_temperature':[8]*24,'precipitation_probability':[23]*24}})
+    if 'frankfurter' in url:
+        return route.fulfill(json={'rate':8.1,'date':'2026-12-14'})
+    return route.fulfill(status=204)
+
+def new(url,sw=False):
+    page = browser.new_page(service_workers='allow' if sw else 'block',locale='ko-KR',timezone_id='America/Los_Angeles',
+        viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
+    page.set_default_timeout(6500)
+    page.on('pageerror',lambda error: errors.append(str(error)+' '+str(error.stack)))
+    page.route('**/*',intercept)
+    page.clock.set_fixed_time('2026-12-14T04:00:00Z')
+    page.goto(url,wait_until='domcontentloaded')
+    return page
+
+def view(page,key):
+    page.locator('#dock [data-view='+key+']').tap()
+
+def local():
+    p=new(urls['site']+'/#itinerary-18')
+    q=p.locator
+    expect(q('.visit')).to_have_count(17)
+    expect(q('#weather-toggle')).to_contain_text('33%')
+    q('#weather-toggle').tap()
+    expect(q('.hourly')).to_contain_text('체감 8°')
+    snap(p,'weather-test')
+    q('#weather-toggle').tap()
+    m=q('.move-summary').first
+    before=m.bounding_box()
+    m.tap()
+    p.wait_for_timeout(260)
+    after=m.bounding_box()
+    assert before==after,(before,after)
+    expect(q('.move[open] .link--directions')).to_be_visible()
+    m.tap()
+    q('#toggle-map').tap()
+    expect(q('.route-pin')).not_to_have_count(0)
+    expect(q('.camera-pin')).to_have_count(0)
+    q('.route-pin').filter(has_text='5–11').first.tap()
+    expect(q('.map-choices button')).to_have_count(7)
+    q('.map-choices button').filter(has_text='무인양품').tap()
+    expect(q('#visit-muji')).to_have_attribute('open','')
+    q('#visit-muji .photo-toggle').tap()
+    expect(q('.camera-pin')).to_have_count(1)
+    q('#visit-muji .photo-toggle').tap()
+    expect(q('.camera-pin')).to_have_count(0)
+    q('#visit-tower .photo-toggle').tap()
+    expect(q('.camera-pin')).to_have_count(3)
+    expect(q('#visit-tower .photo-row')).to_have_count(3)
+    q('.camera-pin').first.tap()
+    expect(q('#map-caption a')).to_have_attribute('href',re.compile('travelmode=walking'))
+    q('#map-fit-btn').tap()
+    expect(q('.camera-pin')).to_have_count(0)
+    q('.leaflet-control-zoom-in').tap()
+    p.wait_for_timeout(400)
+    q('.leaflet-control-zoom-out').tap()
+    p.wait_for_timeout(400)
+    q('#map-sheet-handle').tap()
+    for date,count in zip(range(16,21),[4,13,17,15,4]):
+        q('.date[data-day="'+str(date)+'"]').tap()
+        expect(q('.visit')).to_have_count(count)
+        expect(q('.photo-toggle')).to_have_count(2 if date==18 else 0)
+        expect(q('.camera-pin')).to_have_count(0)
+        assert p.evaluate("currentDay.visits.every(v=>placeCoords[v.place]?.length===2 && places[v.place])")
+        assert not p.evaluate("""[...document.links].some(a=>a.href.includes('undefined'))""")
+        assert p.evaluate("""Array.from(document.querySelectorAll('.map-target')).flatMap(n=>n.title.split(', ')).length""")==count
+        p.wait_for_timeout(250)
+        snap(p,'pins'+str(date))
+        assert p.evaluate('''()=>{
+          const pins=Array.from(document.querySelectorAll('.route-pin'),n=>n.getBoundingClientRect());
+          return pins.every((r,i)=>pins.slice(i+1).every(t=>r.left>=t.right || r.right<=t.left || r.bottom<=t.top || r.top>=t.bottom));
+        }'''),(date,q('.route-pin').evaluate_all("els=>els.map(e=>[e.innerText,e.getBoundingClientRect().toJSON()])"))
+    q('#toggle-map').tap()
+    q('#open-meals').tap()
+    q('.meal-row').filter(has_text='모헤지').tap()
+    expect(q('#visit-moheji')).to_have_attribute('open','')
+    view(p,'prep')
+    expect(q('#prep-title')).to_have_text('내 노트')
+    q('#add-local-task').tap()
+    q('#local-task-editor input').fill('여권')
+    q('#local-task-editor [type=submit]').tap()
+    q('.task-name').filter(has_text='여권').tap()
+    expect(q('#local-done-count')).to_have_text('1')
+    q('#add-local-memo').tap()
+    q('#local-memo-editor textarea').fill('테스트'*120)
+    q('#local-memo-editor [type=submit]').tap()
+    q('#local-memo-list .row-menu summary').tap()
+    q('#local-memo-list .row-options button').first.tap()
+    q('#local-memo-editor textarea').fill('수정한 메모')
+    q('#local-memo-editor [type=submit]').tap()
+    q('#local-memo-list .row-menu summary').tap()
+    q('#local-memo-list .row-options button').last.tap()
+    q('.trip-feedback button').tap()
+    p.reload()
+    view(p,'prep')
+    expect(q('#local-memo-list')).to_contain_text('수정한 메모')
+    expect(q('#local-done-count')).to_have_text('1')
+    view(p,'shopping')
+    q('.shop-fast input').fill('商品 1')
+    q('.shop-fast button').tap()
+    q('.shop-item input').check()
+    q('#shop-status-filter').select_option('todo')
+    expect(q('.shop-item')).to_have_count(0)
+    q('#shop-status-filter').select_option('all')
+    p.once('dialog',lambda d:d.accept())
+    q('.shop-item summary').tap()
+    q('.shop-item .row-options button').last.tap()
+    q('.trip-feedback button').tap()
+    expect(q('.shop-item input')).to_be_checked()
+    for w,h in [(320,568),(375,667),(390,844),(430,932),(768,1024),(844,390),(1024,768),(1366,900)]:
+        p.set_viewport_size({'width':w,'height':h})
+        for key in ('shopping','prep','info','schedule'):
+            view(p,key)
+            assert p.evaluate('document.documentElement.scrollWidth <= innerWidth+1'), (w,key)
+            if key=='schedule' and w>=800:
+                assert q('#schedule-scroll').bounding_box()['height']>120
+        if w==320: snap(p,'narrow')
+    print('PASS timetable, photos, map, weather, meal, notes, shopping, 8 sizes',flush=True)
+    p.close()
+
+def shared():
+    sessions=[]
+    for i,member in enumerate(['pilgyu','inhye','yuseon']):
+        p=new(urls['room'])
+        p.locator('.profile-choice').nth(i).tap()
+        p.wait_for_function("window.tripSync?.member() === '"+member+"'")
+        expect(p.locator('#trip-participant')).not_to_be_visible()
+        view(p,'shopping')
+        expect(p.locator('.shop-fast select').last).to_have_value(member)
+        sessions.append(p)
+    a,b,c=sessions
+    for i,p in enumerate(sessions):
+        p.locator('.shop-fast input').fill('상품'+str(i))
+    for p in sessions: p.locator('.shop-fast button').tap()
+    for p in sessions: expect(p.locator('.shop-item')).to_have_count(3,timeout=8500)
+    for p in [a,b]:
+        row=p.locator('.shop-item').filter(has_text='상품0')
+        row.locator('summary').tap()
+        row.locator('.row-options button').nth(1).tap()
+    a.locator('#shop-dialog [name=title]').fill('새 이름')
+    a.locator('#shop-dialog [type=submit]').tap()
+    expect(a.locator('#shop-dialog')).not_to_be_visible()
+    b.locator('#shop-dialog [name=title]').fill('동시 수정')
+    b.locator('#shop-dialog [type=submit]').tap()
+    expect(b.locator('#shop-notice')).to_contain_text('먼저 수정')
+    expect(b.locator('#shop-dialog [name=title]')).to_have_value('동시 수정')
+    b.locator('#shop-dialog .dialog-head button').tap()
+    expect(c.locator('#store-list')).to_contain_text('새 이름',timeout=8000)
+    for p in sessions: view(p,'prep')
+    a.get_by_role('button',name='공동 준비물 추가').tap()
+    a.locator('[data-kind=shared] input[name=title]').fill('공용 충전기')
+    a.locator('[data-kind=shared] [type=submit]').tap()
+    expect(c.locator('[data-kind=shared] .pack-title')).to_have_text('공용 충전기',timeout=8500)
+    c.locator('[data-kind=shared] .pack-title').tap()
+    expect(a.locator('[data-kind=shared] .pack-row')).to_have_count(0,timeout=8500)
+    a.locator('#shared-prep .trip-filter').last.tap()
+    expect(a.locator('.pack-title')).to_contain_text('공용 충전기')
+    b.get_by_role('button',name='＋ 메모 쓰기').tap()
+    b.locator('#shared-prep textarea').fill('합류 예정')
+    b.locator('#shared-prep [type=submit]').tap()
+    expect(c.locator('#shared-prep .note-list')).to_contain_text('합류 예정',timeout=8500)
+    b.reload()
+    view(b,'prep')
+    expect(b.locator('#shared-prep .note-list')).to_contain_text('합류 예정')
+    snap(b,'shared')
+    b.locator('#shared-prep .note-list summary').tap()
+    b.locator('#shared-prep .row-options button').last.tap()
+    b.get_by_role('button',name='실행 취소').first.tap()
+    expect(b.locator('#shared-prep .note-list')).to_contain_text('합류 예정')
+    view(c,'schedule')
+    c.locator('.date[data-day="18"]').tap()
+    c.locator('#visit-asakusa-2 summary').first.tap()
+    c.locator('#visit-asakusa-2 .trip-heading button').tap()
+    c.locator('#visit-asakusa-2 textarea').fill('시장만')
+    c.locator('#visit-asakusa-2 [type=submit]').tap()
+    view(b,'schedule')
+    b.locator('.date[data-day="18"]').tap()
+    expect(b.locator('#visit-asakusa-2 .note-list')).to_contain_text('시장만',timeout=8500)
+    expect(b.locator('#visit-asakusa .note-list')).not_to_contain_text('시장만')
+    print('PASS 3 profiles, simultaneous additions, stale edit conflict, check, memo, reload, undo',flush=True)
+    for p in sessions: p.close()
+    for role in ['viewer','member']:
+        p=new(urls[role])
+        p.wait_for_function("document.body.dataset.tripServer === '"+role+"'")
+        if role=='viewer':
+            expect(p.locator('#visit-tower')).to_have_attribute('open','')
+            expect(p.locator('#dock')).not_to_be_visible()
+            assert p.evaluate("!people.some(p=>p.birth) && places.airbnb === places.tabataSouth")
+        else:
+            p.wait_for_function("window.tripSync?.member()==='pilgyu'")
+            view(p,'shopping')
+            expect(p.locator('.shop-item')).to_have_count(3)
+        p.close()
+    print('PASS member and read-only invitations',flush=True)
+
+def resilience():
+    p = new(urls['site'],sw=True)
+    q=p.locator
+    p.wait_for_function("navigator.serviceWorker.controller !== null")
+    view(p,'info')
+    expect(q('#offline-info')).to_contain_text('오프라인')
+    q('#open-vouchers').tap()
+    expect(q('#offline-status')).to_contain_text('다시 열 수 있어요')
+    q('#kirin summary').tap()
+    q('#kirin article button').tap()
+    q('#kirin [name=code]').fill('QA-ONLY')
+    q('#kirin [type=submit]').tap()
+    expect(q('#kirin .value')).to_have_text('QA-ONLY')
+    p.wait_for_function("navigator.serviceWorker.controller?.scriptURL.endsWith('/vouchers/sw.js')")
+    fixture.stdin.write('down\n')
+    fixture.stdin.flush()
+    assert fixture.stdout.readline().strip()=='down'
+    if engine == 'chromium': p.context.set_offline(True)
+    p.reload(wait_until='domcontentloaded')
+    expect(q('#kirin .value')).to_have_text('QA-ONLY')
+    p.goto(urls['site']+'/#itinerary-20',wait_until='domcontentloaded')
+    expect(q('#visit-rs248')).to_contain_text('RS248')
+    view(p,'info')
+    expect(q('#booking-list')).to_contain_text('RS248')
+    fixture.stdin.write('up\n')
+    fixture.stdin.flush()
+    assert fixture.stdout.readline().strip()=='up'
+    print('PASS offline schedule, bookings, voucher in IndexedDB',flush=True)
+    p.close()
+
+    p=new(urls['room'])
+    q=p.locator
+    q('.profile-choice').nth(1).tap()
+    p.wait_for_function("window.tripSync?.member()==='inhye'")
+    view(p,'shopping')
+    request_ids=[]
+    def drop_response(route):
+        if route.request.method=='POST':
+            request_ids.append(route.request.post_data_json['requestId'])
+            if len(request_ids)==1:
+                assert route.fetch().ok
+                return route.abort()
+        return route.continue_()
+    p.route('**/api/action',drop_response)
+    q('.shop-fast input').fill('retry test')
+    q('.shop-fast button').tap()
+    expect(q('.trip-feedback[data-trip-status]')).to_contain_text('확인하지 못했어요')
+    q('.trip-feedback .action').tap()
+    expect(q('.shop-fast input')).to_have_value('')
+    expect(q('.product-show').filter(has_text='retry test')).to_have_count(1)
+    assert len(request_ids)==2 and request_ids[0]==request_ids[1]
+    p.reload()
+    view(p,'shopping')
+    expect(q('.product-show').filter(has_text='retry test')).to_have_count(1)
+    print('PASS server committed, lost response, replay same ID, only one item',flush=True)
+    p.close()
+
+    p=new(urls['site']+'/#itinerary-17')
+    q=p.locator
+    q('#weather-toggle').tap()
+    expect(q('.weather-meta')).to_contain_text('요코하마')
+    p.route('**/v1/forecast*',lambda r:r.fulfill(status=503,body='error'))
+    q('.date[data-day="20"]').tap()
+    expect(q('.weather-meta')).to_contain_text('나리타')
+    expect(q('#day-weather')).to_contain_text('갱신 실패')
+    expect(q('.hourly')).to_have_count(0)
+    p.clock.set_fixed_time('2026-11-29T00:00:00Z')
+    q('.date[data-day="19"]').tap()
+    expect(q('#weather-toggle')).to_contain_text('예보 범위 밖')
+    p.clock.set_fixed_time('2026-12-19T23:18:00Z')
+    p.goto(urls['site']+'/index.html')
+    expect(q('#schedule-title')).to_contain_text('12/20')
+    expect(q('#day-cue')).to_contain_text('08:25')
+    p.clock.set_fixed_time('2026-12-21T04:00:00Z')
+    q('.date[data-day="18"]').tap()
+    expect(q('#weather-toggle')).to_contain_text('지난 일정')
+    p.close()
+    print('PASS forecast failure, regions, forecast bounds and JST from US time zone',flush=True)
+
+try:
+    with sync_playwright() as pw:
+        browser=getattr(pw,engine).launch()
+        if not os.environ.get('TRIP_RESILIENCE_ONLY'):
+            local()
+            shared()
+        resilience()
+        assert not errors,errors
+        print('PASS',engine,'no page errors')
+finally:
+    fixture.terminate()
+    fixture.wait()
+    if errors: print(errors[:4])

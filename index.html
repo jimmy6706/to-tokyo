@@ -7,7 +7,7 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="description" content="12월 도쿄·요코하마 일정, 예약 체크리스트와 구글맵 길찾기">
   <title>도쿄·요코하마 여행</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <style>
     :root {
       color-scheme: light;
@@ -15,7 +15,7 @@
       --surface: #ffffff;
       --card: #f3f5f8;
       --ink: #172030;
-      --muted: #647185;
+      --muted: #58687d;
       --line: #e4e8ef;
       --blue: #254178;
       --sky: #edf3fc;
@@ -101,7 +101,7 @@
     .date {
       --tab-accent: #3b82f6; --tab-soft: #eff6ff; --tab-ink: #1d4ed8;
       display: flex; align-items: center; justify-content: center; gap: 3px;
-      min-height: 36px; padding: 3px 4px;
+      min-height: 40px; padding: 3px 4px;
       border: 1.5px solid transparent; border-radius: 999px;
       background: #f1f4f8; color: var(--muted); transition: background-color .15s, border-color .15s, color .15s;
     }
@@ -166,7 +166,7 @@
       font-size: .78rem; font-weight: 820; white-space: nowrap;
     }
     .day-date-text { font-size: .95rem; font-weight: 800; color: var(--ink); letter-spacing: -.02em; }
-    .day-sub-title { font-size: .82rem; font-weight: 650; color: var(--muted); }
+    .day-sub-title { font-size: 1.2rem; font-weight: 820; letter-spacing: -.035em; color: var(--ink); }
 
     /* Compact Inline Weather Pill */
     .weather-pill-wrap { position: relative; }
@@ -182,12 +182,9 @@
       margin: 6px 0 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
       overflow: hidden;
     }
-    .day-cue {
-      display: flex; gap: 7px; align-items: baseline; margin: 0 0 6px;
-      padding: 7px 11px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line);
-      color: #415066; font-size: .81rem; line-height: 1.45;
-    }
-    .cue-label { flex: none; font-size: .72rem; font-weight: 820; color: var(--day-ink); background: var(--day-soft); padding: 1px 6px; border-radius: 5px; }
+    .day-cue { color: #485971; font-size: .84rem; line-height: 1.55; margin-top: 4px; }
+    .next-stop { background: var(--day-soft); color: var(--day-ink); font-weight: 720; width: 100%; border: 0; border-radius: 10px; padding: 8px 10px; min-height: 40px; text-align: left; }
+    .next-stop svg { float: right; }
     .below-note { font-size: .8rem; color: var(--muted); padding: 2px 2px 4px; }
 
     /* High-Density Timeline Schedule (Triple Style) */
@@ -205,32 +202,21 @@
     .lane-label canvas { border-radius: 50%; }
     .lane-label .day-part { margin-left: auto; color: var(--muted); font-size: .76rem; font-weight: 650; }
 
-    /* Distance pill on the left vertical rail */
     .rail-distance {
-      position: relative; z-index: 1; display: flex; align-items: center;
-      min-height: 22px; margin: 2px 0;
+      position: relative; margin: 0 0 3px 49px; color: var(--muted);
+      font-size: .73rem; font-weight: 550; font-variant-numeric: tabular-nums;
     }
-    .distance-pill {
-      display: inline-flex; align-items: center; justify-content: center;
-      min-width: 30px; padding: 1px 5px; margin-left: -1px;
-      background: var(--surface); border: 1px solid #d8dee8; border-radius: 6px;
-      font: 700 .66rem/1.3 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums;
-      box-shadow: 0 1px 2px rgba(20,30,45,.04);
+    .rail-distance::before {
+      content: ""; position: absolute; left: -37px; top: 50%; transform: translateY(-50%);
+      width: 5px; height: 5px; border-radius: 50%; background: #a7b6c8;
     }
-    .rail-move-inline {
-      margin-left: 10px; display: inline-flex; align-items: center; gap: 5px;
-      padding: 2px 8px; border-radius: 999px; background: #eef2f8; color: var(--blue);
-      font-size: .74rem; font-weight: 680; border: 0;
-    }
-    .rail-move-inline:hover { background: #e1e9f5; }
-
     /* Stop Card */
     .schedule > .visit {
       position: relative; margin: 0 0 4px 36px;
       background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
       transition: border-color .15s, box-shadow .15s;
     }
-    .schedule > .visit.is-highlighted {
+    .schedule > .visit[open] {
       border-color: var(--day-accent); box-shadow: 0 0 0 2px var(--day-soft);
     }
     .visit-summary {
@@ -242,17 +228,17 @@
     .visit-summary::before {
       content: var(--stop-number); position: absolute; left: -34px; top: 50%; transform: translateY(-50%);
       width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%;
-      background: var(--day-accent); color: var(--day-pin-text);
+      background: var(--day-ink); color: white;
       font: 800 .74rem/1 var(--mono); box-shadow: 0 1px 3px rgba(0,0,0,.1);
     }
     .visit-main { display: grid; gap: 2px; min-width: 0; }
     .visit-top { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; font-size: .76rem; line-height: 1.25; }
     .visit-clock { font: 750 .78rem/1.2 var(--mono); color: var(--day-ink); font-variant-numeric: tabular-nums; }
     .visit-kind { color: var(--muted); font-weight: 600; }
-    .visit-title { font-size: .95rem; line-height: 1.3; font-weight: 750; color: var(--ink); letter-spacing: -.02em; }
+    .visit-title { font-size: 1rem; line-height: 1.35; font-weight: 750; color: var(--ink); letter-spacing: -.02em; }
     .visit-preview {
       display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden;
-      color: #4f5997; font-size: .79rem; line-height: 1.35;
+      color: #56667c; font-size: .83rem; line-height: 1.35;
     }
     .visit-preview:empty, .visit[open] .visit-preview { display: none; }
     .visit-side { display: flex; align-items: center; gap: 6px; }
@@ -278,30 +264,27 @@
     .schedule > .move-row {
       position: relative; margin: 0 0 3px 36px;
     }
-    .move-row-dist {
-      position: absolute; left: -36px; top: 22px; transform: translateY(-50%); z-index: 1;
-    }
-    .move { border: 1px solid transparent; border-radius: 12px; }
-    .move[open] { border-color: #c9d3e1; background: var(--surface); }
-    .move-summary {
-      position: relative; display: grid; place-items: center;
-      min-height: 42px; padding: 5px 12px; border-radius: 11px;
-      color: var(--blue); font-size: .79rem; text-align: center;
-    }
-    .move[open] .move-route-text { display: none; }
-    .move-group { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; max-width: 100%; }
-    .move-group .chevron { flex: none; }
-    .move-copy { min-width: 0; display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 0 5px; }
-    .move-duration { font-weight: 760; color: var(--ink); font-variant-numeric: tabular-nums; }
-    .move-route-text { flex-basis: 100%; color: var(--muted); font-size: .75rem; }
-    .move-condition { flex-basis: 100%; color: var(--day-ink); font-size: .75rem; font-weight: 680; }
-    .move-detail { padding: 0 12px 12px; font-size: .85rem; text-align: center; }
-    .move-detail .links { justify-content: center; }
-    .route-path { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 6px; margin: 0 0 6px; font-size: .82rem; }
-    .route-path li:not(:last-child)::after { content: "→"; margin-left: 6px; color: var(--muted); }
-    .route-path li:last-child { color: var(--blue); font-weight: 740; }
-    @media (max-width: 359px) {
-      .move-group { gap: 4px; }
+    .move { color: var(--muted); }
+    .move-summary { min-height: 48px; padding: 5px 13px; color: #415371; font-size: .82rem; }
+    .move-group { display: grid; grid-template-columns: 18px minmax(0,1fr) 8px; gap: 8px; align-items: center; }
+    .move-group > .svg-icon { color: var(--blue); width: 17px; height: 17px; }
+    .move-copy { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 6px; }
+    .move-duration { font-weight: 720; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .move-route-text { flex-basis: 100%; color: var(--muted); font-size: .79rem; }
+    .move-detail { padding: 0 12px 9px 39px; font-size: .8rem; }
+    .move-distance { font-size: .75rem; }
+    .move-detail .links { margin-top: 5px; }
+    .move-detail .link { background: transparent; }
+    .move-condition { color: var(--day-ink); font-weight: 680; }
+    .visit[open], .move[open] { overflow-anchor: none; }
+    @keyframes disclose { from { opacity: .3; transform: translateY(-3px); } }
+    .move[open] .move-detail, .visit[open] .visit-detail, .photo-panel, .weather-expand { animation: disclose .16s ease-out; }
+    @supports (interpolate-size:allow-keywords) {
+      .move::details-content {
+        interpolate-size: allow-keywords; height: 0; overflow: clip;
+        transition: height .17s ease, content-visibility .17s allow-discrete;
+      }
+      .move[open]::details-content { height: auto; }
     }
 
     /* Day Pager at bottom of schedule */
@@ -324,28 +307,21 @@
 
     /* Interactive Street Map Panel (Leaflet + Fallback) */
     .day-map-shell {
-      position: relative; background: #e6eef5; border: 1px solid var(--line);
+      position: relative; display: flex; flex-direction: column; background: #e6eef5; border: 1px solid var(--line);
       border-radius: 14px; overflow: hidden; margin-bottom: 10px;
     }
-    .day-map-canvas { width: 100%; height: 280px; position: relative; z-index: 1; }
+    .day-map-canvas { min-height: 0; flex: 1 1 auto; width: 100%; height: 280px; position: relative; z-index: 1; }
     .day-map-bar {
       position: absolute; top: 8px; right: 8px; z-index: 450; display: flex; gap: 5px;
     }
     .day-map-chip {
-      min-height: 30px; padding: 3px 9px; border-radius: 999px;
+      min-height: 36px; padding: 3px 10px; border-radius: 999px;
       background: rgba(255,255,255,.94); border: 1px solid #d5dde8;
       box-shadow: 0 2px 6px rgba(15,23,42,.12);
       font-size: .75rem; font-weight: 740; color: var(--ink); text-decoration: none;
       display: inline-flex; align-items: center; gap: 4px;
     }
     .day-map-chip:hover { background: var(--sky); color: var(--blue); }
-    .map-pin-badge {
-      width: 26px; height: 26px; border-radius: 50%;
-      display: grid; place-items: center; font: 800 12px/1 var(--mono);
-      border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.28);
-    }
-    .map-pin-badge.is-optional { opacity: .82; border-style: dashed; }
-    .map-pin-badge.is-active { transform: scale(1.2); box-shadow: 0 0 0 3px rgba(255,255,255,.9), 0 3px 10px rgba(0,0,0,.35); }
     .map-sheet-handle {
       display: none; place-items: center; width: 100%; min-height: 28px;
       background: none; border: 0; border-radius: 14px 14px 0 0;
@@ -392,7 +368,7 @@
       .page:has(> #schedule-view.map-open:not([hidden])) { padding-block: 14px 6px; }
       #schedule-view.map-open { grid-template-rows: minmax(0, 1fr); align-items: stretch; }
       #schedule-view.map-open .schedule-left-rail {
-        position: static; display: grid; grid-template-rows: auto minmax(0, 340px); min-height: 0;
+        position: static; display: grid; grid-template-rows: auto minmax(300px, 1fr); min-height: 0; overflow-y: auto;
       }
       #schedule-view.map-open .day-map-shell { min-height: 0; margin-bottom: 0; }
       #schedule-view.map-open .day-map-canvas { height: 100%; }
@@ -567,7 +543,8 @@
     }
   </style>
   <link rel="stylesheet" href="stage2.css">
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+  <script src="vendor/leaflet/leaflet.js" defer></script>
+  <script src="route-map.js" defer></script>
   <script src="trip-planner.js" defer></script>
   <script src="stage2.js" defer></script>
 </head>
@@ -613,16 +590,17 @@
           </div>
           <p class="day-sub-title" id="schedule-subtitle"></p>
           <div id="day-weather" class="weather-expand" aria-label="날씨와 해 뜨고 지는 시각" hidden></div>
-          <p class="day-cue" id="day-cue"></p>
+          <div class="day-cue" id="day-cue"></div>
           <p class="below-note" id="day-note"></p>
         </div>
 
         <div class="day-map-shell" id="day-map-shell" hidden>
           <div class="day-map-bar">
             <button type="button" class="day-map-chip" id="map-fit-btn">전체 보기</button>
-            <a class="day-map-chip" href="https://maps.app.goo.gl/Qh3cP3YgHowUYvVt9" target="_blank" rel="noopener noreferrer">Google 지도 ↗</a>
+            <a class="day-map-chip" href="https://maps.app.goo.gl/Qh3cP3YgHowUYvVt9" target="_blank" rel="noopener noreferrer">북마크 ↗</a>
           </div>
           <div class="day-map-canvas" id="day-map-canvas" aria-label="선택한 날짜 동선 지도"></div>
+          <div id="map-caption" class="map-route-caption" aria-live="polite"></div>
         </div>
       </div>
 
@@ -648,7 +626,7 @@
       <div class="shop-toolbar">
         <label>사람<select id="shop-person"><option value="">전체</option></select></label>
         <label>상태<select id="shop-status-filter"><option value="all">전체</option><option value="todo">미구매</option><option value="done">구매 완료</option></select></label>
-        <label class="shop-search-wrap">검색<input id="shop-search" type="search" placeholder="상품명 · 매장 · 바코드"></label>
+        <label class="shop-search-wrap">검색<input id="shop-search" type="search" placeholder="상품·매장"></label>
       </div>
       <div class="shop-store-chips" id="shop-store-chips"></div>
       <div class="trip-heading">
@@ -663,6 +641,7 @@
         <h1 id="prep-title" tabindex="-1">공유 노트</h1>
         <span class="badge confirmed" id="progress" aria-live="polite"></span>
       </div>
+      <p class="trip-quiet" id="prep-status"></p>
       <div id="shared-prep" hidden></div>
       <div id="local-prep-wrap">
         <section class="info-panel" id="legacy-prep">
@@ -695,7 +674,11 @@
     </section>
 
     <section id="info-view" aria-labelledby="info-title" hidden>
-      <h1 id="info-title" tabindex="-1">여행 정보</h1>
+      <div class="trip-heading">
+        <h1 id="info-title" tabindex="-1">여행 정보</h1>
+        <button class="trip-text" id="jump-flights" type="button">항공 · 예약 보기 ↓</button>
+      </div>
+      <p id="offline-info" role="status" class="trip-quiet"></p>
       <div class="info-quick-grid">
         <section class="info-card">
           <div class="info-card-head">
@@ -703,7 +686,7 @@
             <button type="button" class="trip-text" id="copy-airbnb">주소 복사</button>
           </div>
           <p class="trip-quiet">12/17(목)~12/20(일) · 체크인 16:00~21:00 / 체크아웃 10:00</p>
-          <p style="font-size:.86rem;font-weight:700" id="airbnb-address-label">東京都北区田端1丁目10-2</p>
+          <p style="font-size:.86rem;font-weight:700" id="airbnb-address-label"></p>
           <p class="trip-quiet">JR 다바타역 남쪽 출구 도보 7분 (캐리어는 북쪽 출구 엘리베이터)</p>
           <div class="links" id="airbnb-quick-links"></div>
         </section>
@@ -768,7 +751,7 @@
         </figure>
         <ol class="overview-days" id="overview-days"></ol>
       </details>
-      <p class="below-note">일정 업데이트 · 2026.12.06</p>
+      <p class="below-note">일정 업데이트 · 2026.12.06　안내 점검 · 2026.12.14</p>
     </section>
   </main>
 
@@ -778,7 +761,7 @@
     <div class="dock-items" id="dock">
       <button type="button" data-view="schedule"><span data-icon="calendar"></span>일정</button>
       <button type="button" data-view="shopping"><span data-icon="shopping"></span>쇼핑</button>
-      <button type="button" data-view="prep"><span data-icon="notes"></span>공유 노트</button>
+      <button type="button" data-view="prep"><span data-icon="notes"></span><span class="nav-label">공유 노트</span></button>
       <button type="button" data-view="info"><span data-icon="info"></span>여행 정보</button>
     </div>
   </nav>
@@ -876,29 +859,29 @@
       hnd:[35.5446,139.7676], ueno:[35.7141,139.7774], keiseiUeno:[35.7121,139.7736],
       capsule:[35.7109,139.7730], airbnb:[35.7356,139.7589],
       tabataSouth:[35.7366,139.7615], tabataNorth:[35.7381,139.7608], nippori:[35.7278,139.7710],
-      kirin:[35.4959,139.6711], shinkoyasu:[35.4870,139.6540], kannai:[35.4436,139.6371],
-      araiya:[35.4501,139.6373], bankoku:[35.4506,139.6383], redbrick:[35.4526,139.6428],
+      kirin:[35.4907706,139.6635034], shinkoyasu:[35.4870,139.6540], kannai:[35.4436,139.6371],
+      araiya:[35.4507462,139.6382733], bankoku:[35.4506,139.6383], redbrick:[35.4526,139.6428],
       zonohana:[35.4503,139.6441], osanbashi:[35.4519,139.6479], yamashita:[35.4458,139.6500],
       choyomon:[35.4435,139.6478], chinatown:[35.4426,139.6454], ishikawacho:[35.4384,139.6431],
       asakusa:[35.7148,139.7967], nakamise:[35.7124,139.7964], kibi:[35.7136,139.7965], manju:[35.7133,139.7965],
       suehirocho:[35.7029,139.7716], radio:[35.6980,139.7720], imperial:[35.6802,139.7534],
       shinMaru:[35.6826,139.7644], imakatsu:[35.6699,139.7697], ishii:[35.6725,139.7714],
-      muji:[35.6731,139.7654], apple:[35.6734,139.7662], hermes:[35.6716,139.7635],
+      muji:[35.673329,139.765385], apple:[35.6734,139.7662], hermes:[35.6716,139.7635],
       ginzaTsutaya:[35.6696,139.7641], west:[35.6690,139.7610], sony:[35.6724,139.7634],
       kamiyacho:[35.6629,139.7450], azabudai:[35.6612,139.7410], roppongi:[35.6605,139.7292],
-      tsujihan:[35.6673,139.7405], tower:[35.6586,139.7454], hamamatsucho:[35.6554,139.7571],
-      starbucks:[35.6598,139.7003], hachiko:[35.6591,139.7006], crossing:[35.6595,139.7005],
+      tsujihan:[35.6673612,139.7400189], tower:[35.658636,139.745407], hamamatsucho:[35.6554,139.7571],
+      starbucks:[35.6599313,139.7002359], hachiko:[35.6591,139.7006], crossing:[35.6595,139.7005],
       daikanyama:[35.6491,139.6998], miyashita:[35.6621,139.7016], moheji:[35.6585,139.7022],
       catStreet:[35.6656,139.7049], omote:[35.6685,139.7068], hay:[35.6677,139.7066],
       takeshita:[35.6716,139.7031], harajuku:[35.6702,139.7027], shinjuku:[35.6896,139.7006],
       tocho:[35.6896,139.6917], tochoPlaza:[35.6895,139.6928], omoide:[35.6930,139.6996],
       godzilla:[35.6955,139.7021], goldenGai:[35.6941,139.7046], tokyoStation:[35.6812,139.7671],
-      marunouchi:[35.6800,139.7634], marronnier:[35.6739,139.7647], uniqlo:[35.6699,139.7637],
+      marunouchi:[35.6800,139.7634], marronnier:[35.673718,139.765134], uniqlo:[35.670183,139.763457],
       ginzaStation:[35.6719,139.7648], keyaki:[35.6591,139.7294], tameike:[35.6730,139.7418],
-      blueCave:[35.6669,139.6967], donki:[35.6892,139.7025]
+      blueCave:[35.6669,139.6967], donki:[35.6901,139.70202]
     };
-    function distanceKm(a, b) {
-      const ca = placeCoords[a], cb = placeCoords[b];
+    const distanceKm = (a,b) => straightDistance(placeCoords[a],placeCoords[b]);
+    function straightDistance(ca,cb) {
       if (!ca || !cb) return null;
       const rad = d => d * Math.PI / 180;
       const dLat = rad(cb[0] - ca[0]), dLon = rad(cb[1] - ca[1]);
@@ -907,9 +890,8 @@
     }
     function formatDistance(km) {
       if (km === null || !Number.isFinite(km)) return '';
-      if (km < 0.05) return '0.0km';
-      if (km < 1) return km.toFixed(1) + 'km';
-      return Math.round(km) + 'km';
+      if (km < 0.05) return '';
+      return km < 1 ? Math.round(km * 100) * 10 + 'm' : Number(km.toFixed(1)) + 'km';
     }
     function mapUrl(place) {
       return 'https://www.google.com/maps/search/?' + new URLSearchParams({api:'1', query:places[place]});
@@ -1104,6 +1086,7 @@
 
     /* Unified clean vector SVG icon system (no pixel UI icons) */
     const svgPaths = {
+      camera: '<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/>',
       calendar: '<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>',
       shopping: '<path d="M6 8h12l1 12H5L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
       notes: '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/>',
@@ -1270,7 +1253,8 @@
       try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
     }
     function saveLocal(key, value) {
-      try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+      try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+      catch { return false; }
     }
     const choices = readLocal(outfitKey);
     const oldChoices = readLocal('tokyo-yokohama-dec26-traveler-v1');
@@ -1551,7 +1535,7 @@
     function distancePill(km) {
       const label = formatDistance(km);
       if (!label) return null;
-      return el('span', 'distance-pill', label);
+      return el('span', 'distance-pill', '직선 ' + label);
     }
     function renderMove(move, distKm) {
       const detail = el('details', 'move');
@@ -1561,39 +1545,54 @@
       const modeText = movementTypes[move.mode][1].replace(' + ','+');
       if (!move.duration.includes('스카이라이너') && !move.duration.startsWith(modeText)) copy.append(el('span','move-mode',modeText));
       copy.append(el('span','move-duration',move.duration));
-      if (move.compact) copy.append(el('span','move-route-text',move.title));
-      if (condition) {
-        const note = el('span','move-condition');
-        note.append(highlight(condition));
-        copy.append(note);
-      }
+      copy.append(el('span','move-route-text',move.title));
       const group = el('span','move-group');
       group.append(svgIcon(move.mode === 'walk' ? 'walk' : 'train', 14), copy, chevron());
       summary.append(group);
 
       const body = el('div','move-detail');
-      const path = el('ol','route-path');
-      path.setAttribute('aria-label','이동 순서');
-      for (const place of move.title.split(' → ')) path.append(el('li','',place));
-      body.append(path);
+      if (distKm >= .05) body.append(el('p','move-distance','직선 ' + formatDistance(distKm) + ' · 실제 이동 거리는 길찾기에서 확인'));
+      if (condition && condition !== returnTrain) {
+        const note = el('p','move-condition');
+        note.append(highlight(condition));
+        body.append(note);
+      }
       if (move.description) body.append(el('p','',move.description));
 
+      const guidance = {
+        keiseiUeno:'게이세이우에노에서 내려 시즈쿠까지는 도보로 이동해요.',
+        capsule:move.origin === 'hnd' ? '게이큐로 시나가와에 도착하면 JR 우에노 방면으로 환승하세요.' : '',
+        kirin:'JR 게이힌토호쿠선 신코야스역에서 도보 약 20분을 더 잡으세요.',
+        araiya:'공장에서 신코야스역까지 되돌아간 뒤 JR 간나이역에서 내려 걸어요.',
+        imakatsu:'아사쿠사에서 도에이 아사쿠사선 히가시긴자 방면을 확인하세요.',
+        tower:'히비야선 나카메구로 방면 이용 시 가미야초역 1번 출구에서 타워까지 도보 약 7분이에요.',
+        nippori:'닛포리에서 JR과 게이세이 환승 표지를 따라가세요. 지정석 발권 여부도 확인하세요.',
+        nrtStation:'공항 제2빌딩역을 지나 종점 나리타공항역에서 내려요.'
+      };
+      if (guidance[move.destination]) body.append(el('p','move-guidance',guidance[move.destination]));
       const [[, stationRoute], ...otherLinks] = move.links;
+      if (move.destination === 'tower') otherLinks.push(['출구 안내','https://www.tokyotower.co.jp/access/index.html?id=access']);
+      if (move.destination === 'kirin') otherLinks.push(['공장 입구 안내','https://www.kirin.co.jp/experience/factory/yokohama/access/']);
       const quickRoute = move.fromStay ? directions(move.destination, 'airbnb') : stationRoute;
       if (move.fromStay) otherLinks.unshift(['다바타역 남쪽 출구에서 길찾기', stationRoute]);
       addLinks(body, [['길찾기',quickRoute], ...otherLinks.filter(([,href]) => href !== quickRoute)]);
       detail.append(summary,body);
 
       const row = el('div','move-row');
-      const pill = distancePill(distKm);
-      if (pill) {
-        const railDist = el('span', 'move-row-dist');
-        railDist.append(pill);
-        row.append(railDist);
-      }
       row.append(detail);
       return row;
     }
+    const tripHints = {
+      '17/kirin':['신코야스역에서 공장까지 도보 약 20분이에요. 역에서 내린 뒤의 시간도 남겨 두세요.','공장 가는 길','https://www.kirin.co.jp/experience/factory/yokohama/access/'],
+      '17/araiya':['공식 안내에 따르면 정식만 주문할 경우 좌석 예약을 받지 않아요. 점심 주문은 14:00 마감이에요.','예약 조건',urls.araiya],
+      '17/radio':['늦어지면 우에노에서 짐을 먼저 찾아요. 다바타 체크인 마감은 21:00예요.'],
+      '18/tabataSouth':['08:15에 출발하면 이동에 잡아 둔 25분만으로도 08:40 도착이에요. 숙소에서 역까지 걸을 시간도 필요해요.'],
+      '18/ginzaTsutaya':['서점 공식 안내는 10:30~21:00로, 기존 메모의 폐점 시각과 달라요.','매장 안내','https://store.tsite.jp/ginza/access/'],
+      '18/tower':['16:50 점등부터 케야키자카까지 30분 남아요. 촬영 전 당일 점등 시각을 확인하세요.','점등 달력','https://www.tokyotower.co.jp/lightup/'],
+      '18/tameike':['이 카드의 핀은 출발역이에요. 긴자역에 짐을 맡겼다면 보관함 위치와 출구 번호를 확인하세요.'],
+      '19/tocho':['10:45 시부야 도착까지 75분이에요. 입장 대기와 신주쿠역까지 걷는 시간도 고려하세요.'],
+      '20/nrtSouth':['예정대로라면 출발까지 2시간 16분이에요. 공항역에서 남쪽 윙 4층 카운터로 바로 이동하세요.','수속 안내',urls.airSeoulCheckin]
+    };
     const voucherByVisit = {
       '16/rs267':'skyliner-in','17/kirin':'kirin','17/tabataSouth':'airbnb','20/nippori':'skyliner-out'
     };
@@ -1621,6 +1620,12 @@
 
       const body = el('div','visit-detail');
       addLinks(body,visit.links);
+      const reminder = tripHints[dayForVisit(visit).id + '/' + visit.id];
+      if (reminder) {
+        const tip = el('p','trip-tip',reminder[0]);
+        if (reminder[1]) tip.append(' ',externalLink(reminder[1],reminder[2],'tip-source'));
+        body.append(tip);
+      }
       const voucher = voucherByVisit[dayForVisit(visit).id + '/' + visit.id];
       if (voucher && document.body.dataset.tripServer !== 'viewer') {
         const link = el('a','link voucher-link','바우처 열기');
@@ -1639,12 +1644,20 @@
       }
       detail.style.setProperty('--stop-number','"' + visit.number + '"');
       detail.append(summary,body);
+      window.routeMap?.attachPhotos(dayForVisit(visit),visit,detail,top,body);
       detail.addEventListener('toggle', () => {
+        if (!detail.isConnected) return;
         if (detail.open) {
           activeVisit = visit.id;
-          focusMapVisit(visit);
-        } else if (activeVisit === visit.id) {
-          activeVisit = null;
+          window.routeMap?.focus(visit);
+        } else {
+          detail.querySelector('.photo-toggle[aria-expanded=true]')?.setAttribute('aria-expanded','false');
+          const panel = detail.querySelector('.photo-panel');
+          if (panel) panel.hidden = true;
+          if (activeVisit === visit.id) {
+            activeVisit = null;
+            window.routeMap?.clearSelection(visit);
+          }
         }
       });
       return detail;
@@ -1681,7 +1694,7 @@
       $('schedule').replaceChildren(fragment);
       $('day-note').textContent = day.note;
       renderDayPager(day);
-      renderDayMap(day);
+      window.routeMap?.show(day);
     }
 
     function renderDayPager(day) {
@@ -1708,18 +1721,7 @@
       }
     }
 
-    /* Interactive Leaflet Street Map + Offline Vector Fallback */
-    const dayColors = {
-      '16': {accent:'#3b82f6', text:'#ffffff'},
-      '17': {accent:'#eab308', text:'#1f2937'},
-      '18': {accent:'#8b5cf6', text:'#ffffff'},
-      '19': {accent:'#06b6d4', text:'#ffffff'},
-      '20': {accent:'#f97316', text:'#ffffff'}
-    };
-    let leafletMap = null;
-    let mapLayerGroup = null;
-    const mapMarkersByVisit = new Map();
-    let mappedDay = null;
+    /* Schedule and map layout */
     let mapModeOpen = false;
     const desktopMap = matchMedia('(min-width: 800px)');
     const mapToggle = $('toggle-map');
@@ -1737,10 +1739,6 @@
     const layoutObserver = new ResizeObserver(sizeSchedulePanels);
     layoutObserver.observe(headerBar);
     layoutObserver.observe(dockBar);
-    new ResizeObserver(() => {
-      if (leafletMap && !mapShell.hidden) leafletMap.invalidateSize({debounceMoveend:true});
-    }).observe($('day-map-canvas'));
-
     function syncMapShellVisibility() {
       const mobileMapOpen = !desktopMap.matches && mapModeOpen;
       const show = desktopMap.matches || mobileMapOpen;
@@ -1758,7 +1756,7 @@
         mapToggle.querySelector('.btn-label').textContent = mobileMapOpen ? '목록' : '지도';
       }
       if (split && (!wasSplit || window.scrollY)) window.scrollTo({top:0,behavior:'instant'});
-      if (show && currentDay && mappedDay !== currentDay) renderDayMap(currentDay);
+      if (show && currentDay) window.routeMap?.show(currentDay);
       updateScrollTopButton();
     }
     const mapHandle = $('map-sheet-handle');
@@ -1769,138 +1767,21 @@
     }
     mapToggle.addEventListener('click', () => {
       if (desktopMap.matches) {
-        $('map-fit-btn').focus({preventScroll:true});
+        window.routeMap?.overview();
         return;
       }
+      const top = mapModeOpen ? scheduleScroll.getBoundingClientRect().top : headerBar.getBoundingClientRect().bottom;
+      const anchor = $('schedule').querySelector('.visit[open]') || [...$('schedule').children].find(n => n.getBoundingClientRect().bottom > top + 15);
       mapModeOpen = !mapModeOpen;
       resizeMap(false);
       syncMapShellVisibility();
+      if (anchor) revealStop(anchor.querySelector('summary') || anchor);
+      if (mapModeOpen && activeVisit) window.routeMap?.focus(currentDay.visits.find(v => v.id === activeVisit));
     });
     mapHandle.addEventListener('click', () => resizeMap(!scheduleView.classList.contains('map-tall')));
     desktopMap.addEventListener('change', () => {
       if (currentView === 'schedule') syncMapShellVisibility();
     });
-    document.addEventListener('DOMContentLoaded', () => {
-      if (currentView === 'schedule') syncMapShellVisibility();
-    });
-
-    function renderFallbackCanvasMap(day, container) {
-      const box = el('div');
-      box.style.cssText = 'width:100%;height:100%;background:#e9f1f7;display:grid;place-items:center;padding:12px;';
-      const pts = day.visits.map(v => ({v, c: placeCoords[v.place]})).filter(x => x.c);
-      if (!pts.length) return;
-      const cnv = document.createElement('canvas');
-      cnv.width = 640; cnv.height = 420;
-      cnv.style.cssText = 'width:100%;height:100%;object-fit:contain;';
-      const ctx = cnv.getContext('2d');
-      const lats = pts.map(p => p.c[0]), lons = pts.map(p => p.c[1]);
-      const minLat = Math.min(...lats), maxLat = Math.max(...lats);
-      const minLon = Math.min(...lons), maxLon = Math.max(...lons);
-      const pad = 52;
-      const proj = ([lat, lon]) => [
-        pad + ((lon - minLon) / Math.max(.004, maxLon - minLon)) * (cnv.width - pad * 2),
-        cnv.height - pad - ((lat - minLat) / Math.max(.004, maxLat - minLat)) * (cnv.height - pad * 2)
-      ];
-      const theme = dayColors[day.id];
-      ctx.strokeStyle = theme.accent;
-      ctx.lineWidth = 3;
-      ctx.setLineDash([7, 6]);
-      ctx.beginPath();
-      pts.forEach((p, idx) => {
-        const [x, y] = proj(p.c);
-        if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
-      ctx.setLineDash([]);
-      pts.forEach(p => {
-        const [x, y] = proj(p.c);
-        ctx.fillStyle = theme.accent;
-        ctx.beginPath(); ctx.arc(x, y, 14, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.stroke();
-        ctx.fillStyle = theme.text;
-        ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(String(p.v.number), x, y + 1);
-      });
-      box.append(cnv);
-      container.replaceChildren(box);
-    }
-
-    function renderDayMap(day) {
-      const container = $('day-map-canvas');
-      if (!day || mapShell.hidden || scheduleView.hidden) return;
-      const pts = day.visits.map(v => ({v, coords: placeCoords[v.place]})).filter(x => x.coords);
-      if (!pts.length) return;
-      if (typeof window.L !== 'object') {
-        renderFallbackCanvasMap(day, container);
-        return;
-      }
-      if (!leafletMap) {
-        container.replaceChildren();
-        leafletMap = L.map(container, {zoomControl: true});
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 19,
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        }).addTo(leafletMap);
-        mapLayerGroup = L.layerGroup().addTo(leafletMap);
-      }
-      mapLayerGroup.clearLayers();
-      mapMarkersByVisit.clear();
-      const theme = dayColors[day.id];
-      const coreCoords = pts.filter(p => !p.v.optional && p.v.activity !== 'flight').map(p => p.coords);
-      const lineCoords = (coreCoords.length >= 2 ? coreCoords : pts.map(p => p.coords));
-      if (lineCoords.length >= 2) {
-        L.polyline(lineCoords, {
-          color: theme.accent, weight: 3, opacity: .82, dashArray: '6, 6'
-        }).addTo(mapLayerGroup);
-      }
-      const bounds = [];
-      for (const {v, coords} of pts) {
-        bounds.push(coords);
-        const icon = L.divIcon({
-          className: '',
-          iconSize: [26, 26],
-          iconAnchor: [13, 13],
-          html: `<div class="map-pin-badge${v.optional ? ' is-optional' : ''}" style="background:${theme.accent};color:${theme.text}">${v.number}</div>`
-        });
-        const marker = L.marker(coords, {icon}).addTo(mapLayerGroup);
-        const popupEl = el('div');
-        popupEl.style.cssText = 'display:grid;gap:4px;min-width:150px;';
-        popupEl.append(
-          el('div', '', v.displayTime + ' · ' + activityTypes[v.activity][1]),
-          el('strong', '', v.number + '. ' + v.label),
-          externalLink('Google 지도 ↗', mapUrl(v.place), 'trip-text')
-        );
-        marker.bindPopup(popupEl);
-        marker.on('click', () => {
-          document.querySelectorAll('.visit.is-highlighted').forEach(n => n.classList.remove('is-highlighted'));
-          const card = $('visit-' + v.id);
-          if (card) {
-            card.classList.add('is-highlighted');
-            card.open = true;
-            revealStop(card.firstElementChild,true);
-          }
-        });
-        mapMarkersByVisit.set(v.id, marker);
-      }
-      if (bounds.length) {
-        // Focus on Tokyo/Yokohama area even on flight days so airports outside Japan don't zoom out to whole East Asia
-        const japanBounds = pts.filter(p => p.coords[1] > 135).map(p => p.coords);
-        const fitTarget = japanBounds.length ? japanBounds : bounds;
-        leafletMap.fitBounds(fitTarget, {padding:[28, 28], maxZoom: 15});
-      }
-      mappedDay = day;
-    }
-    function focusMapVisit(visit) {
-      if (!leafletMap || $('day-map-shell').hidden) return;
-      const marker = mapMarkersByVisit.get(visit.id);
-      const coords = placeCoords[visit.place];
-      if (marker && coords) {
-        leafletMap.panTo(coords, {animate:true});
-        marker.openPopup();
-      }
-    }
-    $('map-fit-btn').addEventListener('click', () => { if (currentDay) renderDayMap(currentDay); });
-
     const dateKey = 'tokyo-yokohama-dec26-selected-date';
     const clock = new Intl.DateTimeFormat('en-CA', {
       timeZone:'Asia/Tokyo', year:'numeric', month:'2-digit', day:'2-digit',
@@ -1918,6 +1799,9 @@
     let currentDay;
     let activeVisit = null;
     let currentView;
+    document.addEventListener('click',event=>{
+      for (const menu of document.querySelectorAll('.row-menu[open]')) if (!menu.contains(event.target)) menu.open=false;
+    });
     const navButtons = [...$('dock').querySelectorAll('[data-view]')];
 
     const dateButtons = days.map(day => {
@@ -1937,6 +1821,7 @@
     });
     function updateDayContext() {
       const local = japanTime();
+      if (!currentDay) return;
       const date = isoDate(currentDay);
       const dayIdx = days.indexOf(currentDay) + 1;
       $('schedule-day-pill').textContent = 'Day ' + dayIdx;
@@ -1949,6 +1834,7 @@
         control.setAttribute('aria-label', days[index].date + ' ' + days[index].weekday + '요일' + (today ? ' · 오늘' : ''));
       });
       const cue = $('day-cue');
+      let upcoming;
       let message = currentDay.note;
       if (local.date === date) {
         const plannedMinute = visit => timeMinutes(visit.displayTime);
@@ -1956,16 +1842,21 @@
           const minute = plannedMinute(visit);
           return minute !== null && minute >= local.minute && !visit.optional;
         }).sort((a,b) => plannedMinute(a) - plannedMinute(b))[0];
+        upcoming = next;
         if (next) {
           const departure = next.inbound.map(moveCondition).filter(Boolean).find(condition => /출발/.test(condition));
-          const parts = ['다음 예정 · ' + next.label, next.displayTime, next.condition, departure];
+          const parts = ['다음 시각 · ' + next.displayTime, next.label, next.condition, departure];
           message = parts.filter(Boolean).join(' · ');
         } else {
-          message = '시각이 남아 있는 예정 일정이 없어요.';
+          message = currentDay.note;
         }
       }
-      cue.replaceChildren(el('span','cue-label',local.date === date ? '현재' : '요약'), el('span'));
-      cue.lastChild.append(highlight(message));
+      cue.replaceChildren();
+      if (upcoming) {
+        const jump = button('','next-stop',() => openVisit(upcoming.id));
+        jump.append(highlight(message),svgIcon('next',16));
+        cue.append(jump);
+      } else cue.append(highlight(message));
       $('day-note').hidden = true;
     }
     function selectDay(day, persist = true) {
@@ -2010,8 +1901,12 @@
       });
       $('dates').hidden = view !== 'schedule';
       $('toggle-map').hidden = view !== 'schedule';
-      if (view === 'schedule') syncMapShellVisibility();
+      if (view === 'schedule') {
+        syncMapShellVisibility();
+        if (changed && window.tripPlanner && currentDay && !$('weather-toggle').childElementCount) window.tripPlanner.weather(currentDay);
+      }
       if (view === 'shopping') window.tripPlanner?.renderShopping();
+      if (view === 'info' && navigator.onLine && (!exchange.at || Date.now()-exchange.at>3600000)) refreshFx();
       syncMapPlayback();
       if (changed && focusHeading) {
         if (view === 'schedule') {
@@ -2024,6 +1919,18 @@
         }
       }
     }
+    // Keep the tapped summary in place if the native details group closes a taller card above it.
+    $('schedule').addEventListener('click',event=>{
+      const summary = event.target.closest('.visit-summary');
+      if (!summary || summary.parentNode.open || !$('schedule').querySelector('.visit[open]')) return;
+      const before = summary.getBoundingClientRect().top;
+      const scroller = scheduleView.classList.contains('map-open') ? scheduleScroll : window;
+      requestAnimationFrame(()=>{
+        if (!summary.isConnected || !summary.parentNode.open) return;
+        const delta = summary.getBoundingClientRect().top - before;
+        if (Math.abs(delta)>2) scroller.scrollBy({top:delta,behavior:'instant'});
+      });
+    },true);
     function revealStop(node, center = false) {
       if (!node) return;
       const rect = node.getBoundingClientRect();
@@ -2087,7 +1994,10 @@
     /* Horizontal Swipe between Days on Schedule List (when not touching map) */
     let swipeStart = null;
     $('schedule').addEventListener('touchstart', e => {
-      if (e.touches.length !== 1 || document.body.dataset.tripServer === 'viewer') return;
+      swipeStart = null;
+      if (e.touches.length !== 1 || document.body.dataset.tripServer === 'viewer' ||
+          e.target.closest('input,textarea,select,button,a,form') || e.touches[0].clientX < 24 ||
+          e.touches[0].clientX > innerWidth - 24 || window.visualViewport?.scale > 1) return;
       swipeStart = {x: e.touches[0].clientX, y: e.touches[0].clientY};
     }, {passive: true});
     $('schedule').addEventListener('touchend', e => {
@@ -2134,6 +2044,31 @@
     const customTaskKey = 'tokyo-yokohama-dec26-custom-tasks-v1';
     const localMemoKey = 'tokyo-yokohama-dec26-local-memos-v1';
     const localLinkKey = 'tokyo-yokohama-dec26-local-links-v1';
+    const localFeedback = el('div','trip-feedback');
+    localFeedback.setAttribute('role','status');
+    localFeedback.hidden = true;
+    if (!document.body.dataset.tripServer) document.body.append(localFeedback);
+    let localTimer;
+    function localNotice(text,undo) {
+      clearTimeout(localTimer);
+      localFeedback.replaceChildren(el('span','',text));
+      localFeedback.hidden = false;
+      if (undo) localFeedback.append(button('실행 취소','trip-text',()=>{
+        localFeedback.hidden = true;
+        undo();
+      }));
+      localTimer = setTimeout(()=>localFeedback.hidden=true,undo ? 10000 : 3200);
+    }
+    function saveList(key,next,shown) {
+      const latest = readLocal(key,shown);
+      if (JSON.stringify(latest) !== JSON.stringify(shown)) {
+        localNotice('다른 탭에서 바뀌었어요. 최신 내용을 확인하세요.');
+        return false;
+      }
+      if (saveLocal(key,next)) return true;
+      localNotice('저장하지 못했어요. 기기의 저장 공간을 확인하세요.');
+      return false;
+    }
     const oldChecked = readLocal(checklistKey, []);
     const checked = new Set(Array.isArray(oldChecked) ? oldChecked : []);
     let customTasks = readLocal(customTaskKey, []);
@@ -2268,9 +2203,12 @@
         box.id = 'task-' + t.id;
         box.checked = checked.has(t.id);
         box.addEventListener('change',() => {
+          const next = new Set(checked);
+          if (box.checked) next.add(t.id);
+          else next.delete(t.id);
+          if (!saveList(checklistKey,[...next],[...checked])) { box.checked = !box.checked; return; }
           if (box.checked) checked.add(t.id);
           else checked.delete(t.id);
-          saveLocal(checklistKey,[...checked]);
           renderLocalTasks();
           $(box.id).focus({preventScroll:true});
         });
@@ -2286,13 +2224,7 @@
         addLinks(detail,t.links);
         row.append(touch,detail);
         if (t.custom) {
-          row.append(button('삭제','trip-text',() => {
-            customTasks = customTasks.filter(x => x.id !== t.id);
-            checked.delete(t.id);
-            saveLocal(customTaskKey, customTasks);
-            saveLocal(checklistKey, [...checked]);
-            renderLocalTasks();
-          }));
+          row.append(localMenu(t.title,()=>editTask(t),()=>deleteLocal('task',t)));
         }
         (box.checked ? completed : pending).push({id:t.id,label:t.title,row});
       }
@@ -2307,26 +2239,61 @@
     }
     renderLocalTasks();
 
-    $('add-local-task').addEventListener('click', () => {
+    function localMenu(name,edit,erase) {
+      const menu = el('details','row-menu');
+      const toggle = el('summary');
+      toggle.setAttribute('aria-label',name + ' 관리');
+      const options = el('div','row-options');
+      options.append(button('수정','',()=>{menu.open=false;edit();}),button('삭제','',erase));
+      menu.append(toggle,options);
+      return menu;
+    }
+    function updateLocal(kind,old,entry) {
+      const task = kind === 'task';
+      const current = task ? customTasks : localMemos;
+      const index = old ? current.findIndex(x=>x.id===old.id) : -1;
+      if (old && (index<0 || JSON.stringify(current[index])!==JSON.stringify(old))) {
+        localNotice('다른 탭에서 변경된 항목이에요. 다시 열어 주세요.');
+        return false;
+      }
+      const next = [...current];
+      if (old) next.splice(index,1,...(entry ? [entry] : []));
+      else if (task) next.push(entry);
+      else next.unshift(entry);
+      if (!saveList(task ? customTaskKey : localMemoKey,next,current)) return false;
+      if (task) { customTasks=next; renderLocalTasks(); }
+      else { localMemos=next; renderLocalMemos(); }
+      return true;
+    }
+    function deleteLocal(kind,entry) {
+      if (!updateLocal(kind,entry,null)) return;
+      localNotice('삭제했어요.',()=>{
+        const items = kind==='task' ? customTasks : localMemos;
+        if (!items.some(x=>x.id===entry.id)) updateLocal(kind,null,entry);
+      });
+    }
+    function editTask(old) {
       const holder = $('local-task-editor');
       const form = el('form','trip-form');
-      const title = el('input'); title.required = true; title.maxLength = 100; title.placeholder = '예: 돼지코 어댑터 챙기기';
-      const desc = el('input'); desc.maxLength = 200; desc.placeholder = '설명 (선택)';
+      const title = el('input'); title.required = true; title.maxLength = 100; title.placeholder = '할 일';
+      title.value = old?.title || '';
+      title.setAttribute('aria-label','할 일');
+      const desc = el('textarea'); desc.maxLength = 200; desc.placeholder = '설명 (선택)';
+      desc.value = old?.description || '';
+      desc.setAttribute('aria-label','설명');
       const bar = el('div','trip-controls');
-      const save = el('button','action','추가'); save.type = 'submit';
+      const save = el('button','action',old ? '저장' : '추가'); save.type = 'submit';
       bar.append(save, button('취소','action secondary',() => holder.replaceChildren()));
-      form.append(el('label','','할 일',), title, desc, bar);
+      form.append(title,desc,bar);
       form.onsubmit = e => {
         e.preventDefault();
         if (!title.value.trim()) return;
-        customTasks.push({id:'c-' + Date.now(), title:title.value.trim(), status:'예정', description:desc.value.trim()});
-        saveLocal(customTaskKey, customTasks);
-        holder.replaceChildren();
-        renderLocalTasks();
+        if (updateLocal('task',old,{status:'예정',...old,id:old?.id || 'c-'+Date.now(),title:title.value.trim(),description:desc.value.trim()})) holder.replaceChildren();
       };
       holder.replaceChildren(form);
       title.focus();
-    });
+    }
+    $('add-local-task').onclick = () => editTask();
 
     function renderLocalMemos() {
       const list = $('local-memo-list');
@@ -2337,27 +2304,27 @@
         const meta = el('div','note-meta');
         meta.append(el('strong','',m.author || '메모'), el('span','',m.date || ''));
         row.append(meta, el('p','note-text',m.text));
-        row.append(button('삭제','trip-text',() => {
-          localMemos = localMemos.filter(x => x.id !== m.id);
-          saveLocal(localMemoKey, localMemos);
-          renderLocalMemos();
-        }));
+        row.append(localMenu('메모',()=>editMemo(m),()=>deleteLocal('memo',m)));
         return {id:m.id,label:m.text.slice(0,40),row};
       });
       setOrderedRows(list,rows,(ids,moved) => {
         const previous = new Map(localMemos.map(memo => [memo.id,memo]));
-        localMemos = ids.map(id => previous.get(id));
-        saveLocal(localMemoKey,localMemos);
+        const next = ids.map(id => previous.get(id));
+        if (!saveList(localMemoKey,next,localMemos)) return;
+        localMemos = next;
         renderLocalMemos();
         focusOrderHandle(list,moved);
       });
     }
     renderLocalMemos();
-    $('add-local-memo').addEventListener('click', () => {
+    $('add-local-memo').onclick = () => editMemo();
+    function editMemo(old) {
       const holder = $('local-memo-editor');
       const form = el('form','trip-form note-editor');
       const text = el('textarea'); text.required = true; text.maxLength = 600;
-      text.placeholder = '일행과 공유할 메모, 예약 번호, 식당 후보 등…';
+      text.placeholder = '이 기기에서만 볼 메모를 적어 주세요.';
+      text.setAttribute('aria-label','내 메모');
+      text.value = old?.text || '';
       const bar = el('div','trip-controls');
       const save = el('button','action','저장'); save.type = 'submit';
       bar.append(save, button('취소','action secondary',() => holder.replaceChildren()));
@@ -2365,13 +2332,22 @@
       form.onsubmit = e => {
         e.preventDefault();
         if (!text.value.trim()) return;
-        localMemos.unshift({id:'m-' + Date.now(), text:text.value.trim(), date:new Intl.DateTimeFormat('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date())});
-        saveLocal(localMemoKey, localMemos);
-        holder.replaceChildren();
-        renderLocalMemos();
+        const date = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date());
+        if (updateLocal('memo',old,{...old,id:old?.id || 'm-'+Date.now(),text:text.value.trim(),date})) holder.replaceChildren();
       };
       holder.replaceChildren(form);
       text.focus();
+    }
+    window.addEventListener('storage',event=>{
+      if (document.body.dataset.tripServer) return;
+      if (event.key === checklistKey) {
+        checked.clear();
+        for (const key of readLocal(checklistKey,[])) checked.add(key);
+        renderLocalTasks();
+      }
+      if (event.key === customTaskKey) { customTasks=readLocal(customTaskKey,[]); renderLocalTasks(); }
+      if (event.key === localMemoKey) { localMemos=readLocal(localMemoKey,[]); renderLocalMemos(); }
+      if (event.key === localLinkKey) { localLinks=readLocal(localLinkKey,[]); renderLocalLinks(); }
     });
 
     function renderLocalLinks() {
@@ -2382,19 +2358,29 @@
       const rows = localLinks.map(([title,href],idx) => {
         const row = el('li','reference-row');
         const anchor = el('a','reference-link');
-        anchor.href = href; anchor.target = '_blank'; anchor.rel = 'noopener noreferrer';
+        if (/^https?:\/\//i.test(href)) anchor.href = href;
+        anchor.target = '_blank'; anchor.rel = 'noopener noreferrer';
         anchor.append(el('strong','',title), el('span','reference-url',href.replace(/^https?:\/\//,'')));
         row.append(anchor, button('삭제','trip-text',() => {
-          localLinks.splice(idx, 1);
-          saveLocal(localLinkKey, localLinks);
+          const next = localLinks.filter((_,i)=>i!==idx);
+          if (!saveList(localLinkKey,next,localLinks)) return;
+          localLinks=next;
           renderLocalLinks();
+          localNotice('링크를 삭제했어요.',()=>{
+            const restored=[...localLinks];
+            restored.splice(idx,0,[title,href]);
+            if (!saveList(localLinkKey,restored,localLinks)) return;
+            localLinks=restored;
+            renderLocalLinks();
+          });
         }));
         return {id:String(idx),label:title,row};
       });
       setOrderedRows(ul,rows,(ids,moved) => {
         const nextPosition = ids.indexOf(moved);
-        localLinks = ids.map(id => localLinks[Number(id)]);
-        saveLocal(localLinkKey,localLinks);
+        const next=ids.map(id => localLinks[Number(id)]);
+        if (!saveList(localLinkKey,next,localLinks)) return;
+        localLinks=next;
         renderLocalLinks();
         focusOrderHandle(ul,String(nextPosition));
       });
@@ -2411,8 +2397,13 @@
         form.append(t, u, bar);
         form.onsubmit = e => {
           e.preventDefault();
-          localLinks.push([t.value.trim(), u.value.trim()]);
-          saveLocal(localLinkKey, localLinks);
+          const url=new URL(u.value.trim());
+          if (!t.value.trim() || !['http:','https:'].includes(url.protocol) || url.username || url.password) {
+            localNotice('제목과 http 또는 https 주소를 입력하세요.'); return;
+          }
+          const next=[...localLinks,[t.value.trim(),url.href]];
+          if (!saveList(localLinkKey,next,localLinks)) return;
+          localLinks=next;
           renderLocalLinks();
           form.remove(); addBtn.hidden = false;
         };
@@ -2424,6 +2415,7 @@
       renderLocalLinks();
     }
 
+    $('jump-flights').onclick = () => openInfo('bookings');
     /* Info View Population */
     for (const [, ,title,description,links] of bookings) {
       const row = el('li');
@@ -2437,6 +2429,7 @@
       addLinks(row,links);
       $('transport-list').append(row);
     }
+    $('airbnb-address-label').textContent = places.airbnb;
     addLinks($('airbnb-quick-links'), [['에어비앤비', urls.airbnbListing], map('tabataNorth', '북쪽 출구(엘리베이터)')]);
     $('copy-airbnb').addEventListener('click', async () => {
       const addr = $('airbnb-address-label').textContent;
@@ -2444,7 +2437,11 @@
         await navigator.clipboard.writeText(addr);
         $('copy-airbnb').textContent = '복사됨 ✓';
         setTimeout(() => { $('copy-airbnb').textContent = '주소 복사'; }, 1800);
-      } catch {}
+      } catch {
+        const selection = getSelection();
+        selection.selectAllChildren($('airbnb-address-label'));
+        $('copy-airbnb').textContent = '선택한 주소 복사';
+      }
     });
     const fxKey = 'tokyo-dec26-jpy-krw';
     const savedFx = readLocal(fxKey,null);
@@ -2470,7 +2467,7 @@
         if (!response.ok) throw new Error();
         const {rate,date} = await response.json();
         if (!Number.isFinite(rate) || rate <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error();
-        exchange = {rate,date};
+        exchange = {rate,date,at:Date.now()};
         saveLocal(fxKey,exchange);
         showFx('갱신 완료');
       } catch {
@@ -2481,7 +2478,7 @@
       }
     }
     refreshFxButton.addEventListener('click',refreshFx);
-    refreshFx();
+    showFx(exchange.date ? '저장된 환율' : '참고용');
     if (/Android/i.test(navigator.userAgent)) {
       $('shop-payke').href = 'https://play.google.com/store/apps/details?id=jp.co.payke.Payke1';
     }
@@ -2867,8 +2864,13 @@
     selectMapStage(0);
     updateMotionPreference();
 
-    openLocation();
+    document.addEventListener('DOMContentLoaded',()=>{
+      openLocation();
+      // A link with room credentials is sanitized by stage2.js before navigation.
+      if (document.body.dataset.tripServer) localFeedback.remove();
+    });
     window.addEventListener('focus', updateDayContext);
+    document.addEventListener('visibilitychange',()=>{if (!document.hidden) updateDayContext();});
     setInterval(updateDayContext, 60_000);
   </script>
 </body>

@@ -1,0 +1,34 @@
+// Only the public Pages shell is eligible. No API data, provider tiles, or room URLs.
+const root = new URL('./',self.location.href);
+const prefix = 'tokyo-static-' + root.pathname + '-';
+const version = prefix + '20261214-1';
+const page = new URL('index.html',root).href;
+const shell = ['index.html','stage2.css','stage2.js','trip-planner.js','route-map.js',
+  'vendor/leaflet/leaflet.css','vendor/leaflet/leaflet.js'].map(path=>new URL(path,root).href);
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+  const cache = await caches.open(version);
+  await cache.addAll(shell.map(url=>new Request(url,{cache:'reload',credentials:'omit'})));
+  await self.skipWaiting();
+})()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+  for (const key of await caches.keys()) {
+    if (key.startsWith(prefix) && key!==version) await caches.delete(key);
+  }
+  await self.clients.claim();
+})()));
+self.addEventListener('fetch',event=>{
+  const request = event.request;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== root.origin) return;
+  const key = url.pathname === root.pathname ? page : url.origin + url.pathname;
+  if (!shell.includes(key)) return;
+  event.respondWith((async()=>{
+    const cache = await caches.open(version);
+    try {
+      const response = await fetch(request,{signal:AbortSignal.timeout(4000)});
+      if (response.ok && !response.redirected) return response;
+    } catch {}
+    return await cache.match(key) || Response.error();
+  })());
+});

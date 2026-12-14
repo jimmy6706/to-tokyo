@@ -3,7 +3,7 @@
   const byId = id => document.getElementById(id);
   let room = null;
   async function api(path, body) {
-    const options = {cache:'no-store',headers:{}};
+    const options = {cache:'no-store',headers:{},signal:AbortSignal.timeout(12000)};
     if (body !== undefined) {
       options.method = 'POST';
       options.headers['Content-Type'] = 'application/json';
@@ -78,14 +78,21 @@
       const route = /^(itinerary-(16|17|18|19|20)(\/[a-z0-9-]+)?|todo|bookings|transport|trip-map|shopping)$/i.test(target)
         ? '#' + target : '';
       history.replaceState(null, '', location.pathname + location.search + route);
-      if (route) openLocation();
+
     } else if (saved) {
       room = parseRoom(saved.key, saved.origin, saved.member);
     }
   }
   const role = serverRole || (room ? 'member' : '');
-  if (!role) return;
+  if (!role) {
+    byId('prep-title').textContent = '내 노트';
+    document.querySelector('[data-view=prep] .nav-label')?.replaceChildren('내 노트');
+    return;
+  }
   if (room) document.body.dataset.tripServer = role;
+  byId('useful').hidden = true;
+  byId('useful-links').replaceChildren();
+  byId('local-link-controls').replaceChildren();
 
   const kindList = {personal:'각자 준비물',shared:'공동 준비물',todo:'남은 할 일'};
   const legacy = new Map(taskList.map(([id,title,stage,detail,links]) => ['legacy-' + id,{id,title,stage,detail,links}]));
@@ -119,6 +126,17 @@
   let status = '공동 저장소에 연결하는 중…';
   let sharedPanelRefresh = null;
   let syncing = false;
+  let pendingId = null;
+  let polling = false;
+  let savedTimer;
+  let onlineState = false;
+  function connection(connected) {
+    onlineState = connected;
+    if (role !== 'member') return;
+    const label = connected ? '일행과 공유 중' : state ? '연결 끊김 · 이전 내용' : '공동 저장소 연결 대기';
+    byId('prep-status').textContent = (state ? displayName(self()) + ' · ' : '') + label;
+    byId('shop-storage').textContent = label;
+  }
   const self = () => state?.auth.role === 'member' ? state.auth.id : '';
   const displayName = member => state?.people[member] || people.find(person => person.id === member)?.name || '';
   const placeKey = visit => visit.activity === 'lodging' && visit.title.includes('에어비앤비') ? 'airbnb' : visit.place;
@@ -137,6 +155,8 @@
   }
   function message(text) {
     status = text;
+    clearTimeout(savedTimer);
+    if (text === '저장됨' && !undo) savedTimer = setTimeout(()=>message(''),1400);
     if (byId('shop-dialog')?.open) {
       const notice = byId('shop-notice');
       if (notice) {
@@ -145,11 +165,19 @@
       }
     }
     for (const node of document.querySelectorAll('[data-trip-status]')) {
-      const quiet = ['', '저장소에 연결됨', '저장됨'].includes(status);
+      const quiet = ['', '저장소에 연결됨'].includes(status);
       node.hidden = quiet && !retry && !undo;
       node.replaceChildren(el('span','',status));
       if (retry) node.append(button('다시 시도','action secondary',retry));
+      if (pendingId && retry) node.append(button('취소','trip-text',()=>{
+        pendingId = retry = null;
+        message('재시도를 취소했어요. 저장 여부는 다시 연결한 뒤 확인하세요.');
+        poll();
+      }));
       if (undo) node.append(button('실행 취소','trip-text',undo));
+      if (node === feedback && !retry && !inflight && !undo && status && !quiet && status !== '저장됨') {
+        node.append(button('닫기','trip-text',()=>message('')));
+      }
       if (node === feedback && !retry && status === '저장됨' && undo) {
         node.append(button('닫기','trip-text',() => { undo = null; message(status); }));
       }
@@ -218,10 +246,12 @@
       await api('action',{op:'seedPlan',items,requestId:crypto.randomUUID()});
       snapshot = await api('state');
     }
-    if (!snapshot || (state && snapshot.version < state.version)) return;
+    if (!snapshot || (state && snapshot.version <= state.version)) return;
     const oldOutfits = JSON.stringify(state?.outfits);
-    const shopChanged = JSON.stringify([state?.shopping,state?.stores]) !== JSON.stringify([snapshot.shopping,snapshot.stores]);
+    const shopChanged = ['shopping','stores'].some(key => !state || state[key]?.length !== snapshot[key]?.length ||
+      snapshot[key]?.some((entry,i) => entry.id !== state[key][i].id || entry.rev !== state[key][i].rev));
     state = snapshot;
+    connection(true);
     if (shopChanged) window.tripPlanner?.renderShopping();
     renderPrep();
     for (const view of noteViews.values()) paintNotes(view);
@@ -238,8 +268,10 @@
     if (sharedPanelRefresh) sharedPanelRefresh();
   }
   async function write(payload, after, requestId = crypto.randomUUID()) {
+    if (pendingId && requestId !== pendingId) { message('저장 확인이 필요한 변경이 있어요. 먼저 다시 시도하거나 취소하세요.'); return; }
     if (inflight) { message('다른 항목을 저장하고 있어요. 잠시 후 다시 시도해 주세요.'); return; }
     inflight = true;
+    pendingId = null;
     retry = null;
     undo = null;
     message('저장 중…');
@@ -249,6 +281,8 @@
     } catch (error) {
       inflight = false;
       if (!error.status || error.status >= 500) {
+        connection(false);
+        pendingId = requestId;
         retry = () => write(payload,after,requestId);
         message('연결 문제로 저장을 확인하지 못했어요. 입력을 유지했어요.');
       } else {
@@ -257,10 +291,10 @@
       }
       return;
     }
-    inflight = false;
-    after?.(result);
     try {
+      after?.(result);
       await refresh(true);
+      connection(true);
       message('저장됨');
       clearTimeout(dismissUndo);
       if (undo) {
@@ -271,8 +305,9 @@
       }
     } catch {
       retry = connect;
+      connection(false);
       message('저장됐어요. 최신 내용을 불러오지 못했어요.');
-    }
+    } finally { inflight = false; }
   }
   function remove(scope,value) {
     write({op:'remove',scope,id:value.id,rev:value.rev},removed => {
@@ -317,12 +352,6 @@
     menu.append(toggle,choices);
     return menu;
   }
-  document.addEventListener('click',event => {
-    for (const menu of document.querySelectorAll('.row-menu[open]')) {
-      if (!menu.contains(event.target)) menu.open = false;
-    }
-  });
-
   function itemRow(item, editor) {
     const row = el('li','pack-row');
     const selected = currentCheck(item);
@@ -342,6 +371,8 @@
     copy.append(title);
     if (item.kind === 'shared' && item.qty > 1) copy.append(el('span','pack-meta','× ' + item.qty));
     if (item.assignee) copy.append(el('span','pack-meta',displayName(item.assignee) + ' 담당'));
+    if (item.author && item.kind !== 'personal' && item.author !== item.assignee)
+      copy.append(el('span','pack-meta',displayName(item.author) + ' 작성'));
     if (item.detail) copy.append(el('p','pack-detail',item.detail));
     if (legacy.get(item.id)?.links) addLinks(copy,legacy.get(item.id).links);
     row.append(box,copy,rowActions(item.title,() => itemEditor(item,item.kind,editor),() => remove('item',item)));
@@ -478,7 +509,8 @@
       const place = visit ? placeKey(visit) : 'trip-board';
       const payload = entry?.guide ? {op:'guide',visit:entry.visit,rev:entry.rev,text:draft.get('text')} : {op:'note',id:entry?.id,rev:entry?.rev,place,
         days:visit ? days.filter(date=>date.visits.some(stop=>placeKey(stop) === place)).map(date=>date.id) : [],
-        visit:entry?.visit || '',text:draft.get('text')};
+        visit:entry ? entry.visit : visit ? noteKey(view.day,visit) : '',text:draft.get('text'),
+        suggestion:entry?.suggestion,pinned:entry?.pinned};
       write(payload,updated => {
         offerEditUndo(payload,entry,updated);
         showSaved(form,draft,() => closeNoteEditor(view));
@@ -491,7 +523,7 @@
     input.required = true;
     input.maxLength = 800;
     input.setAttribute('aria-label',visit ? visit.label + ' 메모' : '공동 메모');
-    input.placeholder = visit ? '추천 메뉴, 가격, 들를 때 기억할 것…' : '일행과 함께 기억할 내용을 적어요…';
+    input.placeholder = visit ? view.day.date + ' 이 일정에 메모 남기기…' : '일행과 함께 기억할 내용을 적어요…';
     input.value = entry?.text || '';
     input.addEventListener('keydown',event => {
       if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.isComposing) {
@@ -540,7 +572,8 @@
       return {id:note.id,label:note.text.slice(0,40),row};
     });
     if (visit) list.replaceChildren(...rows.map(entry => entry.row));
-    else paintPrepRows(list,'board',notes,rows);
+    else if (rows.length) paintPrepRows(list,'board',notes,rows);
+    else list.replaceChildren(el('li','pack-empty','합류 장소나 함께 기억할 내용을 적어 보세요.'));
   }
   function noteSection(block,day,visit) {
     const editor = el('div');
@@ -713,7 +746,7 @@
       try { await navigator.share({files:[file],title:day.date + ' ' + day.title,text:'생성 시점의 여행 일정입니다.'}); }
       catch (error) { if (error.name !== 'AbortError') message('이미지 저장을 사용해 주세요.'); }
     });
-    const latest = button('최신 일정 링크','action secondary',() => {
+    const latest = button(room ? '일행 편집 링크' : '최신 일정 링크','action secondary',() => {
       if (room) shareField(roomLink('itinerary-' + day.id + (visit ? '/' + visit.id : '')));
       else write(createViewLink(day,visit),result => shareField(location.origin + '/#read=' + result.code));
     });
@@ -772,6 +805,7 @@
     options.replaceChildren();
     sharedPanelRefresh = null;
     if (room) {
+      options.append(el('p','trip-quiet','이 링크를 받은 사람은 프로필을 선택하고 공동 기록을 편집할 수 있어요. 일행에게만 전달하세요.'));
       options.append(button('일행 링크','action',() => shareField(roomLink())));
       const target = 'itinerary-' + day.id;
       options.append(button(day.date + ' 일정 링크','action secondary',() => shareField(roomLink(target))));
@@ -839,6 +873,11 @@
     draw(cachedOutfits);
     api('profiles').then(draw).catch(() => {});
     panel.append(el('p','profile-trip','도쿄·요코하마 여행'),title,picker,notice);
+    panel.append(button('기본 일정만 보기','trip-text',()=>{
+      participant.close();
+      retry = room.member ? connect : showParticipant;
+      message('공동 저장소 연결 대기');
+    }));
     participant.replaceChildren(panel);
     if (!participant.open) { participant.showModal(); title.focus(); }
     message(status);
@@ -850,13 +889,14 @@
     try {
       const initial = !state;
       await refresh(true);
+      connection(true);
       if (initial) {
         if (role === 'member') {
           openPrep();
           openAccount();
           renderPrep();
+          renderSchedule(currentDay);
         } else configureViewer();
-        renderSchedule(currentDay);
         if (state.auth.role === 'viewer') {
           if (state.auth.visit) openVisit(state.auth.visit.split('/').pop());
           $('dates').hidden = true;
@@ -872,7 +912,8 @@
     } catch (error) {
       retry = connect;
       message(error.status === 401 ? error.message : '공동 저장소에 연결할 수 없어요.');
-      if (!state && room) showParticipant();
+      connection(false);
+      if (!state && room && !room.member) showParticipant();
       else if (!state && !byId('trip-connection')) {
         const box = el('div','trip-status');
         box.id = 'trip-connection';
@@ -902,6 +943,7 @@
     saveOutfit(person,outfit) {
       if (self() === person) write({op:'outfit',outfit});
     },
+    connected:()=>onlineState,
     shopping:() => state?.shopping,
     stores:() => state?.stores,
     saveShopping:write,
@@ -920,19 +962,26 @@
     showParticipant();
   } else connect();
 
-  setInterval(async () => {
-    if (document.hidden || inflight || syncing || !state) return;
+  async function poll() {
+    if (document.hidden || inflight || syncing || polling || !state || !navigator.onLine) return;
+    polling = true;
     try {
       await refresh();
-      if (retry === connect) {
+      if (!onlineState) connection(true);
+      if (retry === connect && !inflight) {
         retry = null;
         message('저장소에 연결됨');
       }
     } catch {
-      if (!retry) {
+      connection(false);
+      if (!retry && !inflight) {
         retry = connect;
         message('연결 끊김 · 이전 내용을 표시하고 있어요.');
       }
-    }
-  },3000);
+    } finally { polling = false; }
+  }
+  setInterval(poll,3000);
+  document.addEventListener('visibilitychange',poll);
+  window.addEventListener('online',()=>{ if (state) poll(); else if (retry === connect) connect(); });
+  window.addEventListener('offline',()=>connection(false));
 })();
