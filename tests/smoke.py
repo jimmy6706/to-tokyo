@@ -474,6 +474,17 @@ def shared():
         p.close()
     print('PASS member and read-only invitations',flush=True)
 
+def icons(page,title):
+    expect(page.locator('meta[name="apple-mobile-web-app-title"]')).to_have_attribute('content',title)
+    for rel,size in [('apple-touch-icon',180),('icon',16),('icon',32)]:
+        link=page.locator(f'link[rel="{rel}"][sizes="{size}x{size}"]')
+        assert link.evaluate("""async link=>{
+            const img=new Image();
+            img.src=link.href;
+            await img.decode();
+            return [img.naturalWidth,img.naturalHeight];
+        }""")==[size,size]
+
 def resilience():
     p = new(urls['site'],sw=True)
     q=p.locator
@@ -482,6 +493,7 @@ def resilience():
     expect(q('#offline-info')).to_contain_text('오프라인')
     q('#open-vouchers').tap()
     expect(q('#offline-status')).to_contain_text('다시 열 수 있어요')
+    icons(p,'여행 바우처')
     q('#kirin summary').tap()
     q('#kirin article button').tap()
     q('#kirin [name=code]').fill('QA-ONLY')
@@ -496,6 +508,7 @@ def resilience():
     expect(q('#kirin .value')).to_have_text('QA-ONLY')
     p.goto(urls['site']+'/#itinerary-20',wait_until='domcontentloaded')
     expect(q('#visit-rs248')).to_contain_text('RS248')
+    icons(p,'도쿄 여행')
     q('.date[data-day="18"]').tap()
     q('#visit-tower .photo-toggle').tap()
     expect(q('#visit-tower .photo-row')).to_have_count(7)

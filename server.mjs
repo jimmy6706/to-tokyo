@@ -22,6 +22,10 @@ const digest = value => createHash('sha256').update(value).digest('hex');
 const token = () => randomBytes(32).toString('base64url');
 const isRoomKey = value => /^[A-Za-z0-9_-]{43}$/.test(value);
 const guestHtml = `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-title" content="도쿄 여행">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <title>도쿄·요코하마 여행</title><style>body{background:#f7f3e9;color:#20283a;font:16px/1.5 system-ui;margin:0}main{max-width:28em;margin:12vh auto;padding:22px}label{display:block}input,button{font:inherit;min-height:44px;box-sizing:border-box}input{width:100%;margin:6px 0 8px}button{background:#263f75;color:white;border:0;border-radius:6px;padding:6px 18px}</style>
 <main><h1>도쿄·요코하마 여행</h1><p>일행에게 받은 초대 링크로 들어오세요.</p>
 <form id="trip-join"><label>초대 코드<input name="code" required autocomplete="off" maxlength="43"></label><button>참여하기</button></form>
@@ -364,6 +368,9 @@ export function createTripServer({database, origin = '', pagesUrl = '', roomKey 
     .replace(/airbnb:\[[0-9.,]+\]/, 'airbnb:[35.7366,139.7615]');
   const voucherPage = [readFileSync(join(core,'vouchers/index.html')),'text/html; charset=utf-8'];
   const assets = new Map([
+    ['/apple-touch-icon.png',[readFileSync(join(core,'apple-touch-icon.png')),'image/png']],
+    ['/favicon-16.png',[readFileSync(join(core,'favicon-16.png')),'image/png']],
+    ['/favicon-32.png',[readFileSync(join(core,'favicon-32.png')),'image/png']],
     ['/vouchers/',voucherPage],
     ['/vouchers/index.html',voucherPage],
     ['/vouchers/sw.js',[readFileSync(join(core,'vouchers/sw.js')),'text/javascript; charset=utf-8']],
