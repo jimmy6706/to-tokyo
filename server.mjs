@@ -4,6 +4,7 @@ import { readFileSync, mkdirSync, chmodSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { problem, duplicate, validRate } from './ledger.js';
 
 const core = dirname(fileURLToPath(import.meta.url));
 const members = {pilgyu:'필규', inhye:'인혜', yuseon:'유선'};
@@ -168,18 +169,20 @@ export function createStore(path) {
     const visibleItems = new Set(items.map(item => item.id));
     const checks = list('check').filter(check => visibleItems.has(check.item) && (!check.person || check.person === auth.id));
     const orders = Object.fromEntries(prepGroups.map(group => [group,read('prep-order',prepOrderKey(group,auth.id))]));
-    return {version,auth,orders,shopping:list('product'),stores:list('store'),planSeeded:!!statements.planSeeded.get(),seeded:!!statements.seeded.get(),people:members,notes,guides,items,checks,links:list('link'),outfits:list('outfit'),
+    const ledger = {entries:list('expense'), rate:read('settlement','rate')};
+    return {version,auth,orders,ledger,shopping:list('product'),stores:list('store'),planSeeded:!!statements.planSeeded.get(),seeded:!!statements.seeded.get(),people:members,notes,guides,items,checks,links:list('link'),outfits:list('outfit'),
       invitations:auth.isOwner ? statements.pending.all(Date.now()) : []};
   }
   function mutate(auth, payload) {
     if (auth.role !== 'member') deny('읽기 전용 링크에서는 편집할 수 없어요.');
     const member = auth.id;
+    if (payload.actor !== undefined && payload.actor !== member) deny('접속한 프로필이 바뀌었어요. 새로고침해 주세요.');
     if (typeof payload.requestId !== 'string' || !/^[\da-f-]{36}$/i.test(payload.requestId)) invalid();
     const op = line(payload.op,25,true);
     return transaction(() => {
-      const duplicate = statements.request.get(member,payload.requestId);
-      if (duplicate) {
-        const result = JSON.parse(duplicate.data);
+      const previousRequest = statements.request.get(member,payload.requestId);
+      if (previousRequest) {
+        const result = JSON.parse(previousRequest.data);
         const itemId = categories.has(result.kind) ? result.id : result.item;
         const item = itemId && read('item',itemId);
         if (item) requireVisibleItem(item);
@@ -206,7 +209,38 @@ export function createStore(path) {
         write(scope,row.id,row);
         return row;
       }
+      function checkEntry(entry) {
+        const error = problem(entry);
+        if (error) invalid(error);
+        const entries = list('expense');
+        if (entry.booking && entries.some(row => row.id !== entry.id && row.booking === entry.booking))
+          throw new Failure(409,'이미 공동경비에 연결된 숙소예요. 기존 경비를 확인해 주세요.');
+        if (duplicate(entries,entry) && payload.allowDuplicate !== true)
+          throw new Failure(409,'같은 시각에 비슷한 기록이 있어요. 내역을 확인해 주세요.');
+      }
       function change() {
+        if (op === 'settlementRate') {
+          const current = read('settlement','rate');
+          if (payload.rev !== (current?.rev || 0)) conflict();
+          if (!validRate(payload.value)) invalid('100엔당 원화 금액을 확인해 주세요.');
+          const rate = {value:payload.value,rev:payload.rev+1,by:member,updated:now};
+          write('settlement','rate',rate);
+          return rate;
+        }
+        if (op === 'expense') {
+          const old = payload.id ? revision('expense',payload.id) : null;
+          const {kind,payer,at,amount,currency} = payload;
+          if (old && old.kind !== kind) invalid();
+          const entry = {kind,payer,at,amount,currency,author:old?.author || member,created:old?.created || now,
+            source:old?.source || payload.requestId};
+          if (kind === 'transfer') entry.to = payload.to;
+          else {
+            const {split,shares,actual,booking} = payload;
+            Object.assign(entry,{title:line(payload.title,80,true),split,shares,actual,booking});
+          }
+          checkEntry({...entry,id:old?.id});
+          return record('expense',entry,old);
+        }
         if (op === 'reorderPrep') {
           const {group,ids} = payload;
           if (!prepGroups.includes(group) || !Array.isArray(ids)) invalid();
@@ -315,10 +349,11 @@ export function createStore(path) {
         }
         if (op === 'remove' || op === 'restore') {
           const scope = payload.scope;
-          if (!['item','note','link','product'].includes(scope)) invalid();
+          if (!['item','note','link','product','expense'].includes(scope)) invalid();
           const old = revision(scope,payload.id,op === 'restore');
           if (scope === 'note' && old.author !== member) deny();
           if (op === 'restore' && (!old.deleted || old.by !== member)) deny();
+          if (op === 'restore' && scope === 'expense') checkEntry(old);
           return record(scope,{deleted:op === 'remove'},old);
         }
         if (op === 'outfit') {
@@ -380,6 +415,9 @@ export function createTripServer({database, origin = '', pagesUrl = '', roomKey 
     ['/vendor/leaflet/leaflet.css',[readFileSync(join(core,'vendor/leaflet/leaflet.css')),'text/css; charset=utf-8']],
     ['/trip-planner.js',[readFileSync(join(core,'trip-planner.js')),'text/javascript; charset=utf-8']],
     ['/stage2.js',[readFileSync(join(core,'stage2.js')),'text/javascript; charset=utf-8']],
+    ['/ledger.js',[readFileSync(join(core,'ledger.js')),'text/javascript; charset=utf-8']],
+    ['/expenses.js',[readFileSync(join(core,'expenses.js')),'text/javascript; charset=utf-8']],
+    ['/expenses.css',[readFileSync(join(core,'expenses.css')),'text/css; charset=utf-8']],
     ['/stage2.css',[readFileSync(join(core,'stage2.css')),'text/css; charset=utf-8']]
   ]);
   const server = createServer(async (req,res) => {

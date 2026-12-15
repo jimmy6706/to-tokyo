@@ -152,8 +152,8 @@ def mobile_bars():
     def compact():
         expect(q('.masthead')).not_to_be_visible()
         expect(q('.date[aria-current]')).to_be_in_viewport()
-        assert dock.bounding_box()['width'] < 260
-        assert q('#dock button').evaluate_all("""els=>els.length===4 && els.every(el=>
+        assert dock.bounding_box()['width'] < 300
+        assert q('#dock button').evaluate_all("""els=>els.length===5 && els.every(el=>
             el.offsetWidth>=44 && el.offsetHeight>=44 && el.scrollWidth<=el.clientWidth+1)""")
         expect(p.get_by_role('button',name='쇼핑',exact=True)).to_be_in_viewport()
     snap(p,'bars-expanded')
@@ -215,7 +215,7 @@ def tablet_bars():
         p.wait_for_timeout(350)
     def check_bars(compact):
         assert q('.masthead').is_visible()!=compact
-        assert (q('.dock').bounding_box()['width']<260)==compact
+        assert (q('.dock').bounding_box()['width']<300)==compact
         assert p.evaluate("""()=>{
           const dock=document.querySelector('.dock').getBoundingClientRect();
           return document.documentElement.scrollWidth<=innerWidth+1 && dock.bottom<=innerHeight &&

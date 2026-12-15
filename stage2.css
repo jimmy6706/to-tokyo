@@ -484,7 +484,7 @@ body:has(#schedule-view:not([hidden]) .photo-toggle[aria-expanded=true]) .scroll
   .dock button { flex:1 1 0; border-radius:26px; gap:1px; min-height:46px; color:#43536b; }
   .dock button [data-icon] { display:flex; }
   .dock button[aria-current="page"] { color:#21498a; background:rgba(200,219,250,.56); }
-  .bars-compact .dock { width:244px; }
+  .bars-compact .dock { width:min(292px,calc(100% - 18px)); }
   .bars-compact .dock-items { padding:1px; }
   .bars-compact .dock button {
     min-height:44px; display:flex; align-items:center; justify-content:center; gap:5px;

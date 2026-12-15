@@ -6,6 +6,7 @@ import { createTripServer } from '../server.mjs';
 
 const root = new URL('../',import.meta.url);
 const allowed = new Set(['index.html','trip-planner.js','stage2.css','stage2.js','route-map.js','journey-guide.js','sw.js',
+  'ledger.js','expenses.js','expenses.css',
   'apple-touch-icon.png','favicon-16.png','favicon-32.png',
   'vouchers/index.html','vouchers/sw.js','vendor/leaflet/leaflet.js','vendor/leaflet/leaflet.css']);
 // Simulate a network drop at the origin, even where browser offline emulation
@@ -30,6 +31,15 @@ async function listen(server) {
 const site = await listen(pages);
 const roomKey = randomBytes(32).toString('base64url');
 const {server,store} = createTripServer({database:':memory:',pagesUrl:site,roomKey});
+// Service worker subrequests can bypass browser route interception in WebKit.
+// Fail both origins at the server during the offline/reopen test.
+const [handle] = server.listeners('request');
+server.off('request',handle);
+server.on('request',(req,res)=>{
+  if (!unavailable || req.method==='OPTIONS') return handle(req,res);
+  res.writeHead(503,{'Content-Type':'application/json','Access-Control-Allow-Origin':site});
+  res.end(JSON.stringify({error:'offline'}));
+});
 const api = await listen(server);
 const room = site+'/#'+new URLSearchParams({room:roomKey,api});
 const member = api+'/#join='+store.issue('member','pilgyu').code;

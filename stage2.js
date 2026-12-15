@@ -75,7 +75,7 @@
       // Keep the room key out of copied addresses, and retain any date or place in the link.
       saveLocal(roomStorage, room);
       const target = fragment.get('at') || '';
-      const route = /^(itinerary-(16|17|18|19|20)(\/[a-z0-9-]+)?|todo|bookings|transport|trip-map|shopping)$/i.test(target)
+      const route = /^(itinerary-(16|17|18|19|20)(\/[a-z0-9-]+)?|todo|bookings|transport|trip-map|shopping|expenses)$/i.test(target)
         ? '#' + target : '';
       history.replaceState(null, '', location.pathname + location.search + route);
 
@@ -136,6 +136,7 @@
     const label = connected ? '일행과 공유 중' : state ? '연결 끊김 · 이전 내용' : '공동 저장소 연결 대기';
     byId('prep-status').textContent = (state ? displayName(self()) + ' · ' : '') + label;
     byId('shop-storage').textContent = label;
+    window.dispatchEvent(new Event('trip-ledger'));
   }
   const self = () => state?.auth.role === 'member' ? state.auth.id : '';
   const displayName = member => state?.people[member] || people.find(person => person.id === member)?.name || '';
@@ -240,13 +241,16 @@
     if (JSON.stringify([...new FormData(form)]) === JSON.stringify([...draft])) after();
   }
   async function refresh(force = false) {
-    let snapshot = await api('state' + (!force && state ? '?since=' + state.version : ''));
+    // The Pages release may precede the API release without a database revision.
+    const waitingForLedger = state?.auth.role === 'member' && !state.ledger;
+    let snapshot = await api('state' + (!force && state && !waitingForLedger ? '?since=' + state.version : ''));
     if (snapshot?.auth.role === 'member' && snapshot.planSeeded === false) {
       const items = [...legacy.values()].map(({id,title,stage,detail}) => ({id,title,stage,detail}));
       await api('action',{op:'seedPlan',items,requestId:crypto.randomUUID()});
       snapshot = await api('state');
     }
-    if (!snapshot || (state && snapshot.version <= state.version)) return;
+    if (!snapshot || (state && (snapshot.version < state.version ||
+        (snapshot.version === state.version && !(waitingForLedger && snapshot.ledger))))) return;
     const oldOutfits = JSON.stringify(state?.outfits);
     const shopChanged = ['shopping','stores'].some(key => !state || state[key]?.length !== snapshot[key]?.length ||
       snapshot[key]?.some((entry,i) => entry.id !== state[key][i].id || entry.rev !== state[key][i].rev));
@@ -940,6 +944,27 @@
   window.tripSync = {
     outfit:person => state?.outfits?.find(profile=>profile.id === person)?.outfit || 'base',
     member:self,
+    ledger:()=>state?.auth.role === 'member' ? state.ledger : null,
+    ledgerMember:()=>self() || room?.member || '',
+    async ledgerKey() {
+      const member = self() || room?.member;
+      if (!member || role !== 'member') return '';
+      const scope = [room?.origin || location.origin,room?.key || 'session',member].join('/');
+      const bytes = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(scope));
+      return 'tokyo-dec26-expenses-' + Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
+    },
+    async saveLedger(payload) {
+      if (!self() || !state.ledger) throw new Error('공동 저장소 연결을 확인해 주세요.');
+      try {
+        const result = await api('action',{...payload,actor:self()});
+        await refresh(true).catch(()=>connection(false));
+        return result;
+      } catch (error) {
+        if (error.status === 409 || error.status === 404) await refresh(true).catch(()=>{});
+        if (!error.status || error.status >= 500) connection(false);
+        throw error;
+      }
+    },
     canDress:person => self() === person,
     saveOutfit(person,outfit) {
       if (self() === person) write({op:'outfit',outfit});
@@ -982,6 +1007,11 @@
     } finally { polling = false; }
   }
   setInterval(poll,3000);
+  // If the first load failed while the device still reported a network,
+  // there may be no 'online' event to release offline additions.
+  setInterval(()=>{
+    if (!state && room?.member && retry===connect && !document.hidden && navigator.onLine) connect();
+  },15000);
   document.addEventListener('visibilitychange',poll);
   window.addEventListener('online',()=>{ if (state) poll(); else if (retry === connect) connect(); });
   window.addEventListener('offline',()=>connection(false));

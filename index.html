@@ -386,7 +386,7 @@
       border-top: 1px solid var(--line); background: rgba(255,255,255,.96);
       backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
     }
-    .dock-items { max-width: 480px; margin: auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 4px 8px; }
+    .dock-items { max-width: 480px; margin: auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding: 4px 8px; }
     .dock button {
       display: grid; gap: 2px; justify-items: center; align-content: center; min-height: 46px;
       min-width: 44px; padding: 4px 2px; border: 0; border-radius: 10px; background: transparent;
@@ -548,11 +548,13 @@
     }
   </style>
   <link rel="stylesheet" href="stage2.css">
+  <link rel="stylesheet" href="expenses.css">
   <script src="vendor/leaflet/leaflet.js" defer></script>
   <script src="journey-guide.js" defer></script>
   <script src="route-map.js" defer></script>
   <script src="trip-planner.js" defer></script>
   <script src="stage2.js" defer></script>
+  <script type="module" src="expenses.js"></script>
 </head>
 <body>
   <a class="action skip" href="#main">본문으로</a>
@@ -626,6 +628,17 @@
       </div>
     </section>
 
+    <section id="expenses-view" aria-labelledby="expenses-title" hidden>
+      <div class="trip-heading">
+        <div>
+          <h1 id="expenses-title" tabindex="-1">공동경비</h1>
+          <span id="expenses-status"></span>
+        </div>
+        <button type="button" id="expenses-add" aria-haspopup="dialog" hidden>＋ 경비 추가</button>
+      </div>
+      <div id="expenses-body"><p class="trip-quiet">일행 링크로 접속하면 함께 경비를 기록할 수 있어요.</p></div>
+      <div id="expenses-notice" role="status" hidden></div>
+    </section>
     <section id="shopping-view" aria-labelledby="shopping-title" hidden>
       <div class="trip-heading">
         <h1 id="shopping-title" tabindex="-1">쇼핑 리스트</h1>
@@ -774,11 +787,13 @@
     <div class="dock-items" id="dock">
       <button type="button" data-view="schedule"><span data-icon="calendar"></span><span class="nav-label">일정</span></button>
       <button type="button" data-view="shopping"><span data-icon="shopping"></span><span class="nav-label">쇼핑</span></button>
+      <button type="button" data-view="expenses"><span data-icon="wallet"></span><span class="nav-label">정산</span></button>
       <button type="button" data-view="prep"><span data-icon="notes"></span><span class="nav-label">공유 노트</span></button>
       <button type="button" data-view="info"><span data-icon="info"></span><span class="nav-label">여행 정보</span></button>
     </div>
   </nav>
 
+  <dialog id="expenses-dialog" aria-labelledby="expenses-heading"></dialog>
   <dialog id="journey-dialog" aria-labelledby="journey-heading">
     <div class="dialog-head">
       <div><h2 id="journey-heading">이동 가이드</h2><p>12/15 지도 조회 · 현지 시각 예시</p></div>
@@ -1123,6 +1138,8 @@
 
     /* Unified clean vector SVG icon system (no pixel UI icons) */
     const svgPaths = {
+      wallet: '<path d="M19 8V5H6a3 3 0 0 0-3 3v10a2 2 0 0 0 2 2h16V8H6"/><path d="M21 12h-5a2 2 0 0 0 0 4h5z"/>',
+      copy: '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v12h1"/>',
       journey: '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6H17a3 3 0 0 1 0 6H7a3 3 0 0 0 0 6h8.5"/>',
       camera: '<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/>',
       calendar: '<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>',
@@ -2075,6 +2092,7 @@
       if (section === 'info') showView('info');
       if (section === 'bookings') openInfo(section);
       if (section === 'shopping') showView('shopping');
+      if (section === 'expenses') showView('expenses');
       if (section === 'transport') openInfo('transport-info');
       if (section === 'trip-map') openInfo('overview');
     }
@@ -2609,6 +2627,7 @@
         exchange = {rate,date,at:Date.now()};
         saveLocal(fxKey,exchange);
         showFx('갱신 완료');
+        return exchange;
       } catch {
         showFx(exchange.date ? '갱신 실패 · 저장된 환율' : '갱신 실패');
       } finally {
