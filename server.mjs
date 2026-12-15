@@ -24,10 +24,11 @@ const token = () => randomBytes(32).toString('base64url');
 const isRoomKey = value => /^[A-Za-z0-9_-]{43}$/.test(value);
 const guestHtml = `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="apple-mobile-web-app-title" content="도쿄 여행">
+<link rel="stylesheet" href="/vendor/pretendard/font.css">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
-<title>도쿄·요코하마 여행</title><style>body{background:#f7f3e9;color:#20283a;font:16px/1.5 system-ui;margin:0}main{max-width:28em;margin:12vh auto;padding:22px}label{display:block}input,button{font:inherit;min-height:44px;box-sizing:border-box}input{width:100%;margin:6px 0 8px}button{background:#263f75;color:white;border:0;border-radius:6px;padding:6px 18px}</style>
+<title>도쿄·요코하마 여행</title><style>body{background:#f7f3e9;color:#20283a;font:16px/1.5 var(--trip-font,system-ui);margin:0}main{max-width:28em;margin:12vh auto;padding:22px}label{display:block}input,button{font:inherit;min-height:44px;box-sizing:border-box}input{width:100%;margin:6px 0 8px}button{background:#263f75;color:white;border:0;border-radius:6px;padding:6px 18px}</style>
 <main><h1>도쿄·요코하마 여행</h1><p>일행에게 받은 초대 링크로 들어오세요.</p>
 <form id="trip-join"><label>초대 코드<input name="code" required autocomplete="off" maxlength="43"></label><button>참여하기</button></form>
 <p id="trip-join-message" role="status"></p></main><script src="/stage2.js" defer></script>`;
@@ -409,6 +410,8 @@ export function createTripServer({database, origin = '', pagesUrl = '', roomKey 
     ['/vouchers/',voucherPage],
     ['/vouchers/index.html',voucherPage],
     ['/vouchers/sw.js',[readFileSync(join(core,'vouchers/sw.js')),'text/javascript; charset=utf-8']],
+    ['/vendor/pretendard/font.css',[readFileSync(join(core,'vendor/pretendard/font.css')),'text/css; charset=utf-8']],
+    ['/vendor/pretendard/PretendardVariable.woff2',[readFileSync(join(core,'vendor/pretendard/PretendardVariable.woff2')),'font/woff2']],
     ['/route-map.js',[readFileSync(join(core,'route-map.js')),'text/javascript; charset=utf-8']],
     ['/journey-guide.js',[readFileSync(join(core,'journey-guide.js')),'text/javascript; charset=utf-8']],
     ['/vendor/leaflet/leaflet.js',[readFileSync(join(core,'vendor/leaflet/leaflet.js')),'text/javascript; charset=utf-8']],

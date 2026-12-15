@@ -7,6 +7,7 @@ import { createTripServer } from '../server.mjs';
 const root = new URL('../',import.meta.url);
 const allowed = new Set(['index.html','trip-planner.js','stage2.css','stage2.js','route-map.js','journey-guide.js','sw.js',
   'ledger.js','expenses.js','expenses.css',
+  'vendor/pretendard/font.css','vendor/pretendard/PretendardVariable.woff2',
   'apple-touch-icon.png','favicon-16.png','favicon-32.png',
   'vouchers/index.html','vouchers/sw.js','vendor/leaflet/leaflet.js','vendor/leaflet/leaflet.css']);
 // Simulate a network drop at the origin, even where browser offline emulation
@@ -21,7 +22,7 @@ const pages = createServer((req,res)=>{
   const file = req.url.split('?')[0].slice(1) || 'index.html';
   if (!allowed.has(file)) return res.writeHead(404).end();
   const type = file.endsWith('.js') ? 'text/javascript' : file.endsWith('.html') ? 'text/html' : 'text/css';
-  res.writeHead(200,{'Content-Type':file.endsWith('.png') ? 'image/png' : type + '; charset=utf-8'});
+  res.writeHead(200,{'Content-Type':file.endsWith('.woff2') ? 'font/woff2' : file.endsWith('.png') ? 'image/png' : type + '; charset=utf-8'});
   res.end(readFileSync(new URL(file,root)));
 });
 async function listen(server) {

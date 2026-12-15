@@ -5,9 +5,13 @@ from playwright.sync_api import sync_playwright, expect
 
 engine = sys.argv[1] if len(sys.argv)>1 else 'chromium'
 shots = os.environ.get('TRIP_SHOTS')
-fixture = subprocess.Popen(['node',str(Path(__file__).with_name('fixture.mjs'))],
-                           stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
-urls = json.loads(fixture.stdout.readline())
+def start():
+    fixture = subprocess.Popen(['node',str(Path(__file__).with_name('fixture.mjs'))],
+                               stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+    urls = json.loads(fixture.stdout.readline())
+    return fixture,urls
+
+fixture,urls=start()
 errors = []
 
 def intercept(route):
@@ -35,20 +39,29 @@ def session(index,sw=False):
     p.goto(urls['room'])
     p.locator('.profile-choice').nth(index).tap()
     view(p)
-    expect(p.locator('#expenses-add')).to_be_visible()
-    expect(p.locator('#expenses-status')).to_contain_text('공유 중')
+    expect(p.locator('#expenses-toggle')).to_have_attribute('aria-expanded','true')
+    expect(p.locator('#expenses-inline .exp-save')).to_be_disabled()
+    assert not p.evaluate("document.activeElement.matches('input,textarea')")
+    p.evaluate('document.fonts.ready')
+    assert p.evaluate("""()=>Array.from(document.fonts).some(f=>f.family.includes('Pretendard')&&f.status==='loaded')""")
+    expect(p.locator('#expenses-status')).to_contain_text('동기화됨')
     return p
 
 def count(page,n):
     expect(page.locator('.exp-summary')).to_contain_text('경비 · '+str(n)+'건',timeout=10000)
 
 def open_new(p,amount,title=None):
-    p.locator('#expenses-add').tap()
     p.locator('.exp-number input').fill(str(amount))
     if title:
         p.locator('[aria-label=항목명]').fill(title)
 
 def save(p):
+    if not p.locator('#expenses-dialog').is_visible():
+        p.locator('#expenses-inline .exp-save').tap()
+        expect(p.locator('#expenses-inline .exp-number input')).to_have_value('')
+        expect(p.locator('#expenses-inline [aria-label=항목명]')).to_have_value('')
+        expect(p.locator('#expenses-toggle')).to_have_attribute('aria-expanded','true')
+        return
     p.locator('#expenses-dialog .exp-save').tap()
     expect(p.locator('#expenses-dialog')).to_be_hidden()
 
@@ -57,6 +70,150 @@ def check_layout(p):
       [...document.querySelectorAll('#expenses-dialog[open],.exp-fields,#expenses-view,.exp-row,.exp-number input,.exp-transfer')]
         .every(el=>!el.clientWidth || el.scrollWidth<=el.clientWidth+1)"""),p.evaluate("""()=>[...document.querySelectorAll(
       '#expenses-dialog[open],.exp-fields,#expenses-view,.exp-row,.exp-number input,.exp-transfer')].map(x=>[x.className,x.scrollWidth,x.clientWidth])""")
+
+def reference():
+    """Reproduce the supplied figures in a separate, disposable room."""
+    a=session(0)
+    q=a.locator
+    def geometry(selector):
+        return a.evaluate("""s=>[...document.querySelectorAll(s)].map(el=>{
+            const r=el.getBoundingClientRect(); return [r.x,r.y,r.width,r.height].map(Math.round);
+        })""",selector)
+    def stable(selector, action):
+        before=geometry(selector)
+        action()
+        a.wait_for_timeout(260)
+        after=geometry(selector)
+        assert before==after,(selector,before,after)
+    def top():
+        a.evaluate("window.scrollTo({top:0,behavior:'instant'})")
+        a.wait_for_timeout(280)
+    a.set_viewport_size({'width':402,'height':772})
+    q('.exp-rate').tap()
+    q('.exp-fx input').fill('820')
+    save(a)
+    open_new(a,990000,'숙소 예약')
+    q('[data-currency=KRW]').tap()
+    q('.exp-options summary').tap()
+    q('[aria-label="결제 일시"]').fill('2026-12-01T22:20')
+    save(a)
+    count(a,1)
+    open_new(a,10000,'공항 이동')
+    q('[data-currency=JPY]').tap()
+    q('[aria-label="결제한 사람"] [data-member=inhye]').tap()
+    q('.exp-options summary').tap()
+    q('[aria-label="결제 일시"]').fill('2026-12-15T22:24')
+    charge=q('[aria-label="실제 원화 청구액"]')
+    charge.fill('82300')
+    charge.blur()
+    top()
+    main='.exp-money,.exp-number input,[aria-label=항목명],.exp-payer,.exp-options,.exp-save'
+    for code in ['KRW','JPY']*2:
+        stable(main,lambda:q('[data-currency='+code+']').tap())
+        expect(q('.exp-number input')).to_have_value('10,000')
+    expect(charge).to_have_value('82,300')
+    charge.fill('')
+    q('.exp-options summary').tap()
+    save(a)
+    count(a,2)
+    expect(q('.exp-total')).to_have_text('₩1,072,000')
+    open_new(a,12000,'저녁 식사')
+    q('[aria-label=항목명]').blur()
+    top()
+    for code in ['KRW','JPY']*2:
+        stable(main,lambda:q('[data-currency='+code+']').tap())
+    stable(main,lambda:q('.exp-number input').focus())
+    q('.exp-number input').blur()
+    q('#expenses-toggle').tap()
+    a.wait_for_timeout(310)
+    expect(q('#expenses-editor')).to_have_attribute('inert','')
+    expect(q('#expenses-editor')).to_have_css('height','0px')
+    view(a,'shopping')
+    view(a)
+    a.wait_for_timeout(310)
+    expect(q('#expenses-toggle')).to_have_attribute('aria-expanded','true')
+    expect(q('.exp-number input')).to_have_value('12,000')
+    expect(q('[aria-label=항목명]')).to_have_value('저녁 식사')
+    assert a.evaluate("!document.activeElement.matches('input')")
+    expect(q('#expenses-notice')).to_be_hidden()
+    top()
+    snap(a,'입력')
+    for h in [406,368,395,368]:
+        q('.exp-number input').focus()
+        a.set_viewport_size({'width':402,'height':h})
+        a.wait_for_timeout(320)
+        expect(q('#dock')).to_be_hidden()
+        assert a.evaluate("""()=>['.exp-number input','[aria-label=항목명]','.exp-save'].every(s=>{
+          const r=document.querySelector(s).getBoundingClientRect()
+          return r.top>=-1&&r.bottom<=innerHeight+1&&document.elementFromPoint(r.x+8,r.y+8)===document.querySelector(s)
+        })"""),geometry(main)
+        check_layout(a)
+        if h==368: snap(a,'키보드영역모의')
+        q('[aria-label=항목명]').focus()
+        a.wait_for_timeout(150)
+        expect(q('.exp-save')).to_be_in_viewport()
+        q('[aria-label=항목명]').blur()
+        a.set_viewport_size({'width':402,'height':772})
+        expect(q('#dock')).to_be_visible()
+        top()
+    # Safari can resize only the visual viewport, leaving the layout height unchanged.
+    q('.exp-number input').focus()
+    a.evaluate("""()=>{
+      Object.defineProperty(visualViewport,'height',{value:366,configurable:true})
+      visualViewport.dispatchEvent(new Event('resize'))
+    }""")
+    a.wait_for_timeout(320)
+    expect(q('#dock')).to_be_hidden()
+    assert a.evaluate("""()=>innerHeight>700 && document.querySelector('.exp-save').getBoundingClientRect().bottom<=366
+        && document.querySelector('.exp-number input').getBoundingClientRect().top>=document.querySelector('.topbar').getBoundingClientRect().bottom""")
+    a.evaluate("""()=>{
+      delete visualViewport.height
+      visualViewport.dispatchEvent(new Event('resize'))
+    }""")
+    q('.exp-number input').blur()
+    expect(q('#dock')).to_be_visible()
+    top()
+    q('#expenses-toggle').tap()
+    a.wait_for_timeout(310)
+    snap(a,'내역')
+    tabs='#expenses-toggle,.exp-summary,.exp-tabs,.exp-tabs button'
+    for key in ['result','history','result']:
+        stable(tabs,lambda:q('[data-panel='+key+']').tap())
+        expect(q('#expenses-toggle')).to_have_attribute('aria-expanded','false')
+    expect(q('.exp-result strong')).to_have_text(['받을 돈+632,666원','보낼 돈−357,333원','보낼 돈−275,333원'])
+    expect(q('.exp-transfer b')).to_have_text(['357,333원','275,333원'])
+    assert q('.exp-track').evaluate_all("""tracks=>tracks.every((el,i)=>{
+        const r=el.getBoundingClientRect(),bar=el.firstChild.getBoundingClientRect()
+        return Math.abs(bar.width-r.width*.5*[1,357333/632666,275333/632666][i])<1 &&
+            Math.abs((i?bar.right:bar.left)-r.x-r.width/2)<1
+    })""")
+    snap(a,'정산')
+    a.evaluate("window.scrollTo({top:document.body.scrollHeight,behavior:'instant'})")
+    a.wait_for_timeout(260)
+    assert q('.exp-transfer').last.bounding_box()['y']+q('.exp-transfer').last.bounding_box()['height']<=q('#dock').bounding_box()['y']
+    snap(a,'정산하단')
+    stable(tabs,lambda:q('[data-panel=history]').tap())
+    top()
+    q('#expenses-toggle').tap()
+    a.wait_for_timeout(300)
+    b=session(1)
+    open_new(b,2200,'새 기록')
+    save(b)
+    count(a,3)
+    expect(q('.exp-number input')).to_have_value('12,000')
+    expect(q('[aria-label=항목명]')).to_have_value('저녁 식사')
+    desktop=browser.new_page(viewport={'width':1366,'height':900},locale='ko-KR')
+    desktop.route('**/*',intercept)
+    desktop.goto(urls['room'])
+    desktop.locator('.profile-choice').first.click()
+    desktop.locator('#dock [data-view=expenses]').click()
+    count(desktop,3)
+    desktop.locator('.exp-tabs button').last.click()
+    check_layout(desktop)
+    snap(desktop,'데스크톱')
+    desktop.close()
+    for p in [a,b]: p.close()
+    print('PASS reference amounts, shared scale, stable segments/currency, keyboard-sized viewports, preserved input',flush=True)
 
 def run():
     sessions=[session(i) for i in range(3)]
@@ -69,18 +226,26 @@ def run():
     expect(q('[aria-label="결제한 사람"] [aria-pressed=true]')).to_have_text('필규')
     expect(q('[aria-label="분담 대상"] [aria-pressed=true]')).to_have_count(3)
     snap(a,'01-경비추가')
+    q('.exp-number input').focus()
     a.set_viewport_size({'width':390,'height':368})
+    a.wait_for_timeout(400)
+    expect(q('#dock')).to_be_hidden()
     expect(q('.exp-save')).to_be_in_viewport()
     expect(q('.exp-number input')).to_be_in_viewport()
     snap(a,'키보드공간')
+    q('[aria-label=항목명]').focus()
+    a.wait_for_timeout(240)
+    expect(q('.exp-save')).to_be_in_viewport()
+    q('[aria-label=항목명]').blur()
     a.set_viewport_size({'width':390,'height':844})
     open_new(b,3000,'택시')
-    b.locator('summary').filter(has_text='분담 대상').tap()
+    b.locator('.exp-options summary').tap()
     b.locator('[aria-label="분담 대상"] [data-member=inhye]').tap()
     open_new(c,1350)
     c.locator('.exp-quick button').filter(has_text='카페').tap()
     for p in sessions: p.locator('.exp-save').tap()
     for p in sessions: count(p,3)
+    expect(q('.exp-number input')).to_have_value('')
     expect(q('.exp-incomplete')).to_be_visible()
     expect(q('.exp-row').filter(has_text='택시')).to_contain_text('유선 결제 · 2명')
     snap(a,'환산대기')
@@ -96,19 +261,22 @@ def run():
     q('#bookings').evaluate('el=>el.open=true')
     expect(q('.exp-book')).to_have_count(2)
     q('.exp-book').last.tap()
-    expect(q('[aria-label=항목명]')).to_have_value('에어비앤비')
-    expect(q('[aria-label="결제한 사람"] [aria-pressed=true]')).to_have_count(0)
-    expect(q('.exp-number input')).to_have_value('')
-    q('[data-currency=KRW]').tap()
-    q('.exp-number input').fill('540000')
-    q('[aria-label="결제한 사람"] [data-member=yuseon]').tap()
-    q('[aria-label="결제 일시"]').fill('2026-11-24T18:00')
+    d=q('#expenses-dialog').locator
+    expect(d('[aria-label=항목명]')).to_have_value('에어비앤비')
+    expect(d('[aria-label="결제한 사람"] [aria-pressed=true]')).to_have_count(0)
+    expect(d('.exp-number input')).to_have_value('')
+    d('[data-currency=KRW]').tap()
+    d('.exp-number input').fill('540000')
+    d('[aria-label="결제한 사람"] [data-member=yuseon]').tap()
+    d('[aria-label="결제 일시"]').fill('2026-11-24T18:00')
     save(a)
     count(a,4)
     expect(q('.exp-date').last).to_have_text('여행 전')
     expect(q('.exp-total')).to_have_text('₩687,150')
     expect(q('.exp-book').last).to_have_text('등록한 공동경비 보기')
     expect(q('#expenses-notice')).to_be_hidden()
+    q('#expenses-toggle').tap()
+    a.wait_for_timeout(310)
     snap(a,'02-경비내역')
     q('.exp-tabs button').last.tap()
     expect(q('.exp-transfer')).to_have_count(2)
@@ -116,25 +284,26 @@ def run():
     q('.exp-copy').tap()
     a.wait_for_function("document.querySelector('#expenses-dialog').open || document.querySelector('#expenses-notice').textContent.includes('복사')")
     if q('#expenses-dialog').is_visible():
-        assert '남은 송금' in q('#expenses-dialog textarea').input_value()
+        assert '최종 송금 안내' in q('#expenses-dialog textarea').input_value()
         q('.exp-close').tap()
+        expect(q('#expenses-dialog')).to_be_hidden()
     else: expect(q('#expenses-notice')).to_contain_text('복사')
-    q('.exp-transfer').first.tap()
-    q('.exp-number input').fill('50000')
-    save(a)
-    expect(q('.exp-results')).to_contain_text('이미 보냄 50,000원')
+    expect(q('.exp-transfer button,button.exp-transfer')).to_have_count(0)
     expect(q('.exp-total')).to_have_text('₩687,150')
+    q('.exp-breakdown summary').tap()
+    expect(q('.exp-detail-line')).to_have_count(3)
     q('.exp-tabs button').first.tap()
+    q('#expenses-toggle').tap()
+    a.wait_for_timeout(310)
     open_new(a,1001,'편의점 간식')
     q('[data-currency=JPY]').tap()
     q('.exp-options summary').first.tap()
     q('.exp-options .exp-text').tap()
     for who,value in zip(['필규','유선','인혜'],[300,301,399]):
         q('[aria-label="'+who+' 분담액"]').fill(str(value))
-    q('.exp-save').tap()
+    expect(q('.exp-save')).to_be_disabled()
     expect(q('.exp-error')).to_contain_text('합계')
     q('[aria-label="인혜 분담액"]').fill('400')
-    q('.exp-options summary').last.tap()
     q('[aria-label="실제 원화 청구액"]').fill('8800')
     snap(a,'05-직접분담')
     save(a)
@@ -146,24 +315,23 @@ def run():
     # Each converted item rounds to whole won before aggregation.
     expect(q('.exp-total')).to_have_text('₩697,626')  # 109230 + 27308 + 12288 + 540000 + 8800
     expect(q('.exp-row').filter(has_text='편의점')).to_contain_text('청구 8,800원')
-    print('PASS linked prepayment, partial transfer, exact custom shares, actual card charge, changed rate',flush=True)
+    print('PASS linked prepayment, exact custom shares, actual card charge, changed rate',flush=True)
     open_new(a,12000,'저녁 식사')
     a.once('dialog',lambda d:d.dismiss())
     q('.exp-save').tap()
-    expect(q('#expenses-dialog')).to_be_visible()
-    q('.exp-close').tap()
+    expect(q('.exp-number input')).to_have_value('12,000')
     count(a,5)
     count(b,5)
     for page in [a,b]: page.locator('.exp-row').filter(has_text='택시').tap()
-    q('[data-currency=KRW]').tap()
-    q('.exp-number input').fill('25000')
+    d('[data-currency=KRW]').tap()
+    d('.exp-number input').fill('25000')
     save(a)
     expect(q('.exp-row').filter(has_text='택시')).to_contain_text('₩25,000')
-    b.locator('.exp-number input').fill('4000')
-    b.locator('.exp-save').tap()
-    expect(b.locator('.exp-error')).to_contain_text('먼저 수정')
-    expect(b.locator('.exp-number input')).to_have_value('4,000')
-    b.locator('.exp-close').tap()
+    b.locator('#expenses-dialog .exp-number input').fill('4000')
+    b.locator('#expenses-dialog .exp-save').tap()
+    expect(b.locator('#expenses-dialog .exp-error')).to_contain_text('먼저 수정')
+    expect(b.locator('#expenses-dialog .exp-number input')).to_have_value('4,000')
+    b.locator('#expenses-dialog .exp-close').tap()
     q('.exp-row').filter(has_text='택시').tap()
     q('.exp-remove').tap()
     count(a,4)
@@ -207,11 +375,12 @@ def run():
     count(a,8)
     assert len(attempts)==2 and attempts[0]==attempts[1]
     print('PASS duplicate, stale edit, delete, undo, offline sync, lost response and reload',flush=True)
-    for size in [(320,568),(390,844),(430,932),(844,390),(1024,768)]:
+    for size in [(320,568),(390,844),(430,932),(844,390),(1024,768),(1366,900)]:
         a.set_viewport_size(dict(zip(['width','height'],size)))
         open_new(a,9999999999,'긴 항목 이름과 큰 금액 '*5)
         check_layout(a)
-        q('.exp-close').tap()
+        q('[aria-label=항목명]').blur()
+        a.wait_for_timeout(200)
         q('.exp-tabs button').last.tap()
         check_layout(a)
         q('.exp-tabs button').first.tap()
@@ -259,6 +428,10 @@ def offline_reload():
 try:
     with sync_playwright() as pw:
         browser=getattr(pw,engine).launch()
+        reference()
+        fixture.terminate()
+        fixture.wait()
+        fixture,urls=start()
         run()
         offline_reload()
         assert not errors,errors

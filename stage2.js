@@ -695,7 +695,7 @@
     const operations = [];
     let y = 48;
     function text(content,size,color = '#20283a',weight = 500) {
-      const font = weight + ' ' + size + 'px system-ui, sans-serif';
+      const font = weight + ' ' + size + 'px "Pretendard Variable", system-ui, sans-serif';
       ctx.font = font;
       for (const row of lines(ctx,content,730)) {
         operations.push({row, y, font, color});

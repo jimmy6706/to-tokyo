@@ -167,7 +167,7 @@ dialog.trip-participant {
 }
 .shop-store-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0 10px; }
 .shop-chip {
-  min-height: 30px; padding: 3px 10px; border-radius: 999px;
+  min-height: 30px; padding: 3px 10px; border-radius: 10px;
   border: 1px solid var(--line); background: var(--surface);
   font-size: .76rem; font-weight: 700; color: var(--muted);
 }
@@ -193,7 +193,7 @@ dialog.trip-participant {
 .product-large { display: block; width: 100%; max-height: 38vh; object-fit: contain; margin: 10px 0; }
 .store-preset-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
 .store-preset-btn {
-  padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line);
+  padding: 3px 9px; border-radius: 9px; border: 1px solid var(--line);
   background: var(--surface); font-size: .74rem; font-weight: 700; color: var(--ink);
 }
 .store-preset-btn:hover { background: var(--sky); color: var(--blue); }
@@ -355,7 +355,12 @@ dialog.trip-participant {
 .trip-form textarea { line-height:1.55; min-height:94px; }
 .trip-form .trip-controls .action, .trip-text, .row-options button, .row-menu > summary, .action, .link { min-height:40px; }
 .trip-heading .trip-text { min-height:42px; }
-.store-preset-btn, .fx-chip { min-height:36px; }
+.store-preset-btn, .fx-chip, .shop-chip { min-height:38px; }
+.leaflet-container { font-family:var(--trip-font,system-ui,sans-serif); }
+html { scroll-padding-bottom:max(5.5rem,calc(var(--trip-dock-height,64px) + 16px)); }
+:is(.trip-form,.shop-quick-bar,.shop-toolbar,.fx-calc) :is(input,select,textarea):focus-visible {
+  outline:2px solid #537cb3; outline-offset:0; background:var(--surface);
+}
 .row-menu > summary { width:38px; }
 .pack-check, .shop-item > input { width:23px; height:23px; }
 .pack-check { margin:8px 0 0; }
@@ -478,7 +483,7 @@ body:has(#schedule-view:not([hidden]) .photo-toggle[aria-expanded=true]) .scroll
     inset:auto auto max(7px,env(safe-area-inset-bottom)) 50%; padding:0;
     width:min(calc(100% - 26px),374px); transform:translateX(-50%);
     border:1px solid rgba(255,255,255,.88); border-radius:32px;
-    box-shadow:0 1px 3px rgba(21,42,77,.09),0 5px 20px rgba(21,42,77,.12),0 0 0 .5px rgba(21,42,77,.08);
+    box-shadow:0 1px 3px rgba(21,42,77,.06),0 5px 17px rgba(21,42,77,.09),0 0 0 .5px rgba(21,42,77,.08);
   }
   .dock-items { display:flex; width:100%; gap:2px; padding:3px; }
   .dock button { flex:1 1 0; border-radius:26px; gap:1px; min-height:46px; color:#43536b; }
