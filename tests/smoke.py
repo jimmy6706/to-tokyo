@@ -71,7 +71,7 @@ def journey():
             photo.locator('.guide-return').tap()
             expect(q('#visit-tower .photo-toggle')).to_have_attribute('aria-expanded','true')
             expect(q('#visit-tower .photo-tag').first).to_have_text('도보 약 400m · 6분')
-            expect(q('.camera-pin')).to_have_count(3)
+            expect(q('.camera-pin')).to_have_count(7)
             q('#toggle-map').tap()
     q('.date[data-day="17"]').tap()
     q('#visit-redbrick > summary').tap()
@@ -95,6 +95,49 @@ def journey():
         assert q('#journey-dialog').evaluate('el=>el.scrollWidth<=el.clientWidth')
         q('#journey-dialog form button').tap()
     print('PASS 52 guide entries, visit links, walking links, alternate routes, 320–1200px',flush=True)
+    p.close()
+
+def photos():
+    p=new(urls['site']+'/#itinerary-17')
+    q=p.locator
+    for day,cards in [(17,{'bankoku':1}),(18,{'nakamise':1,'muji':1,'tower':7,'keyaki':1,'roppongi':1})]:
+        q(f'.date[data-day="{day}"]').tap()
+        expect(q('.photo-panel:not([hidden])')).to_have_count(0)
+        for name,count in cards.items():
+            card=q('#visit-'+name)
+            card.locator('.photo-toggle').tap()
+            rows=card.locator('.photo-row')
+            expect(rows).to_have_count(count)
+            expect(rows.locator('.photo-example')).to_have_count(count)
+            assert rows.evaluate_all("""rows=>rows.every(row=>{
+              const link=row.querySelector('.photo-example');
+              const point=new URL(row.querySelector('.link--map').href).searchParams.get('query');
+              const walk=new URL(row.querySelector('.link--directions').href).searchParams;
+              return link.href.startsWith('https://') && link.target==='_blank' && link.rel.includes('noreferrer')
+                && walk.get('travelmode')==='walking' && walk.get('destination')===point
+                && point.split(',').every(s=>Number.isFinite(Number(s)));
+            })""")
+            if name=='tower':
+                for label in ['가미야초역','동네 골목','아카바네바시역','미타']:
+                    row=rows.filter(has_text=label)
+                    row.locator('.photo-expand').tap()
+                    expect(row.locator('.photo-info')).to_be_visible()
+                    row.locator('.photo-expand').tap()
+                    expect(row.locator('.photo-info')).to_be_hidden()
+            if name in ['tower','roppongi']:
+                for width in [320,390]:
+                    p.set_viewport_size({'width':width,'height':844})
+                    card.evaluate("el=>el.scrollIntoView({block:'start',behavior:'instant'})")
+                    assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                    snap(p,'photo-'+name+str(width))
+            if name in ['bankoku','roppongi']:
+                card.locator('.photo-locate').tap()
+                expect(q('.camera-pin.selected')).to_have_count(1)
+                expect(q('#map-caption .photo-example')).to_have_attribute('href',rows.locator('.photo-example').get_attribute('href'))
+                q('#toggle-map').tap()
+            card.locator('.photo-toggle').tap()
+            expect(card.locator('.photo-panel')).to_be_hidden()
+    print('PASS 12 photo examples, map destinations, disclosures and 320/390px',flush=True)
     p.close()
 
 def local():
@@ -133,10 +176,20 @@ def local():
     q('#visit-muji .photo-toggle').tap()
     expect(q('.camera-pin')).to_have_count(0)
     q('#visit-tower .photo-toggle').tap()
-    expect(q('.camera-pin')).to_have_count(3)
-    expect(q('#visit-tower .photo-row')).to_have_count(3)
-    q('.camera-pin').first.tap()
-    expect(q('#map-caption a')).to_have_attribute('href',re.compile('travelmode=walking'))
+    expect(q('.camera-pin')).to_have_count(7)
+    expect(q('#visit-tower .photo-row')).to_have_count(7)
+    assert p.evaluate("""()=>{
+      const bar=document.querySelector('.day-map-bar').getBoundingClientRect();
+      const pins=Array.from(document.querySelectorAll('.route-pin,.camera-pin'),n=>n.getBoundingClientRect());
+      return pins.every((r,i)=>[bar,...pins.slice(i+1)].every(t=>r.left>=t.right || r.right<=t.left || r.bottom<=t.top || r.top>=t.bottom));
+    }""")
+    snap(p,'tower-map')
+    p.locator('.map-target[title*="아카바네바시 남쪽"]').tap()
+    expect(q('#map-caption .camera-title')).to_contain_text('미타')
+    expect(q('#map-caption .photo-example')).to_have_attribute('href',re.compile('japaholic'))
+    expect(q('#visit-tower .photo-row').filter(has_text='미타').locator('.photo-info')).to_be_visible()
+    snap(p,'tower-mita')
+    expect(q('#map-caption a.link--directions')).to_have_attribute('href',re.compile('travelmode=walking'))
     q('#map-fit-btn').tap()
     expect(q('.camera-pin')).to_have_count(0)
     q('.leaflet-control-zoom-in').tap()
@@ -147,7 +200,7 @@ def local():
     for date,count in zip(range(16,21),[4,13,17,15,4]):
         q('.date[data-day="'+str(date)+'"]').tap()
         expect(q('.visit')).to_have_count(count)
-        expect(q('.photo-toggle')).to_have_count(2 if date==18 else 0)
+        expect(q('.photo-toggle')).to_have_count({17:1,18:5}.get(date,0))
         expect(q('.camera-pin')).to_have_count(0)
         assert p.evaluate("currentDay.visits.every(v=>placeCoords[v.place]?.length===2 && places[v.place])")
         assert not p.evaluate("""[...document.links].some(a=>a.href.includes('undefined'))""")
@@ -303,6 +356,11 @@ def resilience():
     expect(q('#kirin .value')).to_have_text('QA-ONLY')
     p.goto(urls['site']+'/#itinerary-20',wait_until='domcontentloaded')
     expect(q('#visit-rs248')).to_contain_text('RS248')
+    q('.date[data-day="18"]').tap()
+    q('#visit-tower .photo-toggle').tap()
+    expect(q('#visit-tower .photo-row')).to_have_count(7)
+    expect(q('#visit-tower .photo-info').first).to_contain_text('자판기')
+    q('.date[data-day="20"]').tap()
     q('.day-guide-row .guide-launch').tap()
     expect(q('#journey-content')).to_contain_text('스카이라이너 119호')
     q('#journey-dialog form button').tap()
@@ -403,6 +461,7 @@ try:
     with sync_playwright() as pw:
         browser=getattr(pw,engine).launch()
         if not os.environ.get('TRIP_RESILIENCE_ONLY'):
+            photos()
             journey()
             local()
             shared()

@@ -243,11 +243,35 @@ dialog.trip-participant {
 .photo-panel { padding-bottom: 6px; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
 .photo-heading { display: flex; align-items:center; justify-content: space-between; color: var(--muted); font-size: .8rem; }
 .photo-heading a { min-height: 32px; }
-.photo-row { padding-block: 6px 10px; }
-.photo-row + .photo-row { border-top: 1px solid var(--line); }
-.photo-row p { font-size: .84rem; color: #425367; line-height: 1.55; }
-.photo-locate { min-height: 38px; }
-.photo-tag { font-size: .73rem; color: var(--muted); float: right; padding-top: 10px; }
+.photo-row { padding:4px 0; }
+.photo-row + .photo-row { border-top:1px solid var(--line); }
+.photo-panel .photo-hint { padding:3px 0 6px; color:#52657c; font-size:.78rem; line-height:1.5; }
+.photo-summary { display:flex; align-items:center; gap:6px; }
+.photo-copy { display:grid; min-width:0; flex:1; gap:4px; padding:5px 0; text-align:left; }
+.photo-name { font-size:.89rem; line-height:1.34; word-break:keep-all; overflow-wrap:anywhere; }
+.photo-meta { font-size:.75rem; line-height:1.5; color:var(--muted); }
+.photo-tag { font-variant-numeric:tabular-nums; }
+.photo-estimate { display:inline-block; margin-left:5px; color:#875210; font-weight:700; }
+.photo-expand { display:flex; flex:1; align-items:center; gap:10px; min-width:0; min-height:50px; background:none; border:none; padding:2px 0 2px 3px; color:var(--ink); }
+.photo-expand .chevron { flex:none; margin-top:-3px; }
+.photo-expand[aria-expanded=true] .chevron { transform:rotate(225deg); margin-top:3px; }
+.photo-expand[aria-expanded=true] .photo-name { color:var(--day-ink); }
+.photo-example { display:inline-flex; align-items:center; gap:2px; min-height:42px; padding-inline:3px; flex:none; text-decoration:none; color:#096756; font-size:.8rem; font-weight:750; }
+.photo-example .external-mark { color:inherit; }
+.photo-example:active,.photo-locate:active { opacity:.65; }
+.photo-info { padding:3px 0 7px; }
+.photo-info p { font-size:.84rem; line-height:1.58; color:#354b65; }
+.photo-info .links { align-items:center; gap:5px; }
+.photo-info .link,.photo-info .photo-locate { min-height:40px; padding:5px 8px; font-size:.78rem; }
+.photo-info .photo-locate { padding-left:0; margin-right:auto; }
+.map-route-caption .camera-title { flex:1; font-size:.78rem; line-height:1.25; padding-block:5px; }
+.map-route-caption .camera-title ~ .trip-text { margin-left:0; }
+@media (max-width:359px) {
+  .photo-info .link,.photo-info .photo-locate { font-size:.73rem; padding-inline:4px; gap:2px; }
+  .photo-info .photo-locate svg { display:none; }
+  .photo-name { font-size:.84rem; }
+  .photo-meta { font-size:.71rem; }
+}
 .trip-tip { margin-top: 10px; font-size: .83rem; line-height: 1.56; color: #735419; padding: 8px 10px; background: #fffaee; border-radius: 8px; }
 .tip-source { gap: 2px; }
 .map-route-caption {
@@ -357,11 +381,7 @@ dialog.trip-participant {
   .trip-toolbar .trip-filter { font-size:.77rem; padding-inline:5px; }
 }
 .move-guidance { margin-block:3px; line-height:1.55; color:#374963; }
-.photo-tag { font-variant-numeric:tabular-nums; }
 body:has(#schedule-view:not([hidden]) .photo-toggle[aria-expanded=true]) .scroll-top-btn { display:none; }
-@media (max-width: 365px) {
-  .photo-tag { float:none; display:block; padding-top:3px; }
-}
 
 /* Preserve the map and list in short landscape viewports. */
 .shell { padding-inline: max(var(--gutter),env(safe-area-inset-left)) max(var(--gutter),env(safe-area-inset-right)); }
