@@ -140,6 +140,139 @@ def photos():
     print('PASS 12 photo examples, map destinations, disclosures and 320/390px',flush=True)
     p.close()
 
+def mobile_bars():
+    p=new(urls['site']+'/#itinerary-17')
+    q=p.locator
+    dock=q('.dock')
+    def read_at(top,split=False):
+        area=q('#schedule-scroll' if split else 'main')
+        area.dispatch_event('wheel',{'deltaY':top})
+        area.evaluate("""(el,y)=>(el.matches('main')?window:el).scrollTo({top:y,behavior:'instant'})""",top)
+        p.wait_for_timeout(350)
+    def compact():
+        expect(q('.masthead')).not_to_be_visible()
+        expect(q('.date[aria-current]')).to_be_in_viewport()
+        assert dock.bounding_box()['width'] < 260
+        assert q('#dock button').evaluate_all("""els=>els.length===4 && els.every(el=>
+            el.offsetWidth>=44 && el.offsetHeight>=44 && el.scrollWidth<=el.clientWidth+1)""")
+        expect(p.get_by_role('button',name='쇼핑',exact=True)).to_be_in_viewport()
+    snap(p,'bars-expanded')
+    read_at(460)
+    compact()
+    snap(p,'bars-compact')
+    read_at(451)
+    compact()
+    read_at(398)
+    expect(q('.masthead')).to_be_visible()
+    assert dock.bounding_box()['width']>330
+    p.set_viewport_size({'width':320,'height':568})
+    read_at(740)
+    compact()
+    view(p,'info')
+    expect(q('.masthead')).to_be_visible()
+    expect(q('#dock [aria-current]')).to_have_text('여행 정보')
+    view(p,'schedule')
+    q('#toggle-map').tap()
+    for day in (16,18,19,20,17):
+        q(f'.date[data-day="{day}"]').tap()
+        assert p.evaluate("""Array.from(document.querySelectorAll('.map-target'))
+            .flatMap(n=>n.title.split(', ')).length === document.querySelectorAll('.visit').length"""),day
+    p.set_viewport_size({'width':402,'height':720})
+    p.wait_for_timeout(350)
+    canvas=q('#day-map-canvas')
+    before=canvas.bounding_box()
+    read_at(330,True)
+    compact()
+    after=canvas.bounding_box()
+    assert abs(after['height']-before['height'])<2 and before['y']-after['y']>40,(before,after)
+    assert abs(q('#schedule-scroll').evaluate('el=>el.getBoundingClientRect().bottom-innerHeight'))<2
+    snap(p,'bars-map-compact')
+    q('#map-sheet-handle').tap()
+    expect(dock).not_to_be_visible()
+    q('#map-sheet-handle').tap()
+    expect(q('.masthead')).to_be_visible()
+    assert abs(q('#schedule-scroll').evaluate('el=>el.scrollTop')-330)<2
+    read_at(500,True)
+    compact()
+    read_at(10000,True)
+    assert q('#day-pager').evaluate('el=>el.getBoundingClientRect().bottom')<=dock.bounding_box()['y']
+    read_at(0,True)
+    expect(q('.masthead')).to_be_visible()
+    read_at(10000,True)
+    compact()
+    q('.date[data-day="18"]').tap()
+    expect(q('.masthead')).to_be_visible()
+    assert q('#schedule-scroll').evaluate('el=>el.scrollTop')==0
+    p.close()
+    print('PASS mobile bars, small scrolls, touch targets, split map and last stop',flush=True)
+
+def fullscreen():
+    p=new(urls['site']+'/#itinerary-17')
+    q=p.locator
+    p.set_viewport_size({'width':402,'height':720})
+    q('#toggle-map').tap()
+    handle=q('#map-sheet-handle')
+    timeline=q('#schedule-scroll')
+    expect(handle).to_have_attribute('aria-expanded','false')
+    snap(p,'map-split')
+    before=q('#day-map-canvas').bounding_box()['height']
+    timeline.evaluate('el=>el.scrollTop=442')
+    position=timeline.evaluate('el=>el.scrollTop')
+    assert position>0
+    handle.tap()
+    expect(handle).to_have_attribute('aria-expanded','true')
+    expect(q('.map-return')).to_be_visible()
+    expect(timeline).not_to_be_visible()
+    expect(q('#dock')).not_to_be_visible()
+    expect(q('.leaflet-control-attribution')).to_be_visible()
+    assert q('#day-map-canvas').bounding_box()['height']>before*2
+    snap(p,'map-full')
+    handle.tap()
+    expect(timeline).to_be_visible()
+    expect(q('#dock')).to_be_visible()
+    assert abs(timeline.evaluate('el=>el.scrollTop')-position)<2
+    assert abs(q('#day-map-canvas').bounding_box()['height']-before)<2
+    handle.tap()
+    q('.map-target[title^="3 기린"]').tap()
+    expect(q('#map-caption')).to_contain_text('기린맥주공장')
+    expect(handle).to_have_attribute('aria-expanded','true')
+    q('.leaflet-control-zoom-in').tap()
+    p.wait_for_timeout(500)
+    def tile_zoom():
+        return q('.leaflet-tile').last.evaluate("tile=>new URL(tile.src).pathname.split('/')[1]")
+    zoom=tile_zoom()
+    handle.tap()
+    expect(q('#visit-kirin')).to_have_attribute('open','')
+    expect(q('#visit-kirin > summary')).to_be_in_viewport()
+    assert tile_zoom()==zoom
+    handle.tap()
+    expect(q('.route-pin.selected')).to_have_text('3')
+    assert tile_zoom()==zoom
+    q('#map-fit-btn').tap()
+    for w,h in [(320,568),(768,1024),(844,390),(390,844)]:
+        p.set_viewport_size({'width':w,'height':h})
+        p.wait_for_timeout(200)
+        assert p.evaluate("""()=>{
+          const b=document.querySelector('#map-sheet-handle').getBoundingClientRect();
+          const c=document.querySelector('#day-map-canvas').getBoundingClientRect();
+          return b.height>=40 && Math.abs(b.bottom-innerHeight)<2 && c.height>innerHeight*.55
+            && document.documentElement.scrollWidth<=innerWidth+1;
+        }"""),(w,h,handle.bounding_box(),q('#day-map-canvas').bounding_box())
+    q('.day-map-bar .guide-launch').tap()
+    p.keyboard.press('Escape')
+    expect(q('#journey-dialog')).not_to_be_visible()
+    expect(handle).to_have_attribute('aria-expanded','true')
+    p.keyboard.press('Escape')
+    expect(timeline).to_be_visible()
+    handle.tap()
+    q('.day-map-bar .guide-launch').tap()
+    q('.guide-step').first.locator('summary').tap()
+    q('.guide-step').first.locator('.guide-return').tap()
+    expect(handle).to_have_attribute('aria-expanded','false')
+    expect(q('#visit-ueno')).to_have_attribute('open','')
+    print('PASS fullscreen, scroll restoration, rotation, Escape, guide return',flush=True)
+    p.close()
+
 def local():
     p=new(urls['site']+'/#itinerary-18')
     q=p.locator
@@ -190,6 +323,11 @@ def local():
     expect(q('#visit-tower .photo-row').filter(has_text='미타').locator('.photo-info')).to_be_visible()
     snap(p,'tower-mita')
     expect(q('#map-caption a.link--directions')).to_have_attribute('href',re.compile('travelmode=walking'))
+    q('#map-sheet-handle').tap()
+    expect(q('.camera-pin.selected')).to_have_count(1)
+    expect(q('#map-caption .camera-title')).to_contain_text('미타')
+    q('#map-sheet-handle').tap()
+    expect(q('.camera-pin.selected')).to_have_count(1)
     q('#map-fit-btn').tap()
     expect(q('.camera-pin')).to_have_count(0)
     q('.leaflet-control-zoom-in').tap()
@@ -211,6 +349,8 @@ def local():
           const pins=Array.from(document.querySelectorAll('.route-pin'),n=>n.getBoundingClientRect());
           return pins.every((r,i)=>pins.slice(i+1).every(t=>r.left>=t.right || r.right<=t.left || r.bottom<=t.top || r.top>=t.bottom));
         }'''),(date,q('.route-pin').evaluate_all("els=>els.map(e=>[e.innerText,e.getBoundingClientRect().toJSON()])"))
+    q('#map-sheet-handle').tap()
+    expect(q('#schedule-scroll')).to_be_visible()
     q('#toggle-map').tap()
     q('#open-meals').tap()
     q('.meal-row').filter(has_text='모헤지').tap()
@@ -461,6 +601,8 @@ try:
     with sync_playwright() as pw:
         browser=getattr(pw,engine).launch()
         if not os.environ.get('TRIP_RESILIENCE_ONLY'):
+            mobile_bars()
+            fullscreen()
             photos()
             journey()
             local()

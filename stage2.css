@@ -451,5 +451,99 @@ body:has(#schedule-view:not([hidden]) .photo-toggle[aria-expanded=true]) .scroll
   .guide-switch button { padding-inline:6px; }
 }
 @media (min-width:800px) and (min-height:501px) { .day-map-bar .guide-launch { display:none; } }
+
+/* Keep the text legible on browsers without backdrop blur. */
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))) {
+  .topbar,.dock {
+    background:rgba(250,252,255,.8);
+    -webkit-backdrop-filter:saturate(160%) blur(16px);
+    backdrop-filter:saturate(160%) blur(16px);
+  }
+  .topbar { border-bottom-color:rgba(66,83,112,.12); }
+  .date:not([aria-current]) { background:rgba(225,231,241,.52); color:#495a71; }
+}
+@media screen and (max-width:799px) and (min-height:501px) {
+  body { --bar-shift:0px; --dock-clearance:calc(74px + env(safe-area-inset-bottom)); }
+  body:not(:has(#schedule-view.map-fullscreen)) .topbar { padding-top:env(safe-area-inset-top); }
+  .topbar { transform:translateY(calc(0px - var(--bar-shift))); }
+  .masthead { padding-top:0; min-height:48px; }
+  .dates { padding-block:4px 6px; }
+  .bars-compact { --bar-shift:var(--masthead-height); }
+  .bars-compact .masthead { visibility:hidden; opacity:0; }
+  html:has(.bars-compact) { scroll-padding-top:calc(58px + env(safe-area-inset-top)); }
+
+  .dock {
+    inset:auto auto max(7px,env(safe-area-inset-bottom)) 50%; padding:0;
+    width:min(calc(100% - 26px),374px); transform:translateX(-50%);
+    border:1px solid rgba(255,255,255,.88); border-radius:32px;
+    box-shadow:0 1px 3px rgba(21,42,77,.09),0 5px 20px rgba(21,42,77,.12),0 0 0 .5px rgba(21,42,77,.08);
+  }
+  .dock-items { display:flex; padding:3px; }
+  .dock button { flex:1 1 0; border-radius:26px; gap:1px; min-height:46px; color:#43536b; }
+  .dock button [data-icon] { display:flex; }
+  .dock button[aria-current="page"] { color:#21498a; background:rgba(200,219,250,.56); }
+  .bars-compact .dock { width:244px; }
+  .bars-compact .dock-items { padding:1px; }
+  .bars-compact .dock button {
+    min-height:44px; display:flex; align-items:center; justify-content:center; gap:5px;
+  }
+  .bars-compact .dock button[aria-current] { flex-grow:2; }
+  .bars-compact .dock button:not([aria-current]) .nav-label {
+    position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; white-space:nowrap;
+  }
+  /* Extend only the list beneath the dock. The map keeps its scale as the title slides out. */
+  .page:has(> #schedule-view.map-open:not([hidden]):not(.map-fullscreen)) {
+    transform:translateY(calc(0px - var(--bar-shift)));
+    height:calc(100dvh - var(--trip-header-height));
+  }
+  #schedule-view.map-open .schedule-sheet { margin-bottom:calc(0px - var(--bar-shift)); }
+  /* Keep enough space for two rows of pins between the controls and attribution. */
+  #schedule-view.map-open:not(.map-fullscreen) {
+    grid-template-rows:max(208px,calc((100dvh - var(--trip-header-height) - 56px - env(safe-area-inset-bottom)) * .41 - 8px)) minmax(0,1fr);
+  }
+  #schedule-view.map-open:not(.map-fullscreen) .map-route-caption { min-height:34px; }
+  #schedule-view.map-open .schedule-scroll {
+    padding-bottom:var(--dock-clearance); scroll-padding-bottom:var(--dock-clearance);
+  }
+}
+@media (hover:none) {
+  .dock button:not([aria-current]):hover { background:transparent; }
+}
+@media screen and (max-width:799px) and (min-height:501px) and (prefers-reduced-motion:no-preference) {
+  .topbar,.page:has(> #schedule-view.map-open:not([hidden]):not(.map-fullscreen)) { transition:transform .22s ease-out; }
+  #schedule-view.map-open .schedule-sheet { transition:margin-bottom .22s ease-out; }
+  .masthead { transition:opacity .16s ease; }
+  .dock { transition:width .22s ease-out; }
+}
+@media (prefers-reduced-transparency:reduce) {
+  .topbar,.dock { background:#fafcff; -webkit-backdrop-filter:none; backdrop-filter:none; }
+}
+
+/* Fill Safari's visible viewport and keep the return handle reachable after rotation. */
+@media screen {
+  body:has(#schedule-view.map-fullscreen) :is(.masthead,.dock,.scroll-top-btn) { display:none; }
+  body:has(#schedule-view.map-fullscreen) .dates { padding-block:calc(env(safe-area-inset-top) + 6px) 6px; }
+  .page:has(> #schedule-view.map-open.map-fullscreen) {
+    height:calc(100dvh - var(--trip-header-height)); width:100%; padding:0;
+  }
+  #schedule-view.map-open.map-fullscreen {
+    display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto;
+    gap:0; padding-inline:env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+  #schedule-view.map-fullscreen :is(.day-intro,.schedule-scroll) { display:none; }
+  #schedule-view.map-fullscreen .schedule-left-rail { display:block; position:static; overflow:visible; }
+  #schedule-view.map-fullscreen .day-map-shell { margin:0; height:100%; border:0; border-radius:0; }
+  #schedule-view.map-fullscreen .day-map-bar .guide-launch { display:inline-flex; }
+  #schedule-view.map-fullscreen .schedule-sheet { margin:0; background:white; }
+  #schedule-view.map-fullscreen .map-sheet-handle {
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px;
+    padding:7px 0 calc(9px + env(safe-area-inset-bottom)); border-radius:0; border-top:1px solid var(--line);
+  }
+  .map-fullscreen .map-return {
+    display:flex; align-items:center; gap:5px; color:var(--day-ink); font-size:.84rem; font-weight:730;
+  }
+  .map-return [data-icon] { display:flex; }
+  .map-return svg { width:16px; height:16px; }
+}
 @media (prefers-reduced-motion:reduce) { .guide-step[open] .guide-description { animation:none; } }
 @media print { .guide-launch, .guide-context { display:none !important; } }

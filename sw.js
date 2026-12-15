@@ -1,7 +1,7 @@
 // Only the public Pages shell is eligible. No API data, provider tiles, or room URLs.
 const root = new URL('./',self.location.href);
 const prefix = 'tokyo-static-' + root.pathname + '-';
-const version = prefix + '20261215-2';
+const version = prefix + '20261215-3';
 const page = new URL('index.html',root).href;
 const shell = ['index.html','stage2.css','stage2.js','trip-planner.js','route-map.js','journey-guide.js',
   'vendor/leaflet/leaflet.css','vendor/leaflet/leaflet.js'].map(path=>new URL(path,root).href);

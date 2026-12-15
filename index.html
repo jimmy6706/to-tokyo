@@ -323,10 +323,12 @@
     }
     .day-map-chip:hover { background: var(--sky); color: var(--blue); }
     .map-sheet-handle {
-      display: none; place-items: center; width: 100%; min-height: 28px;
-      background: none; border: 0; border-radius: 14px 14px 0 0;
+      display: none; place-items: center; width: 100%; min-height: 40px; touch-action: manipulation;
+      background: none; border: 0; border-radius: 14px 14px 0 0; padding: 0;
     }
-    .map-sheet-handle span { width: 38px; height: 4px; border-radius: 999px; background: #cbd5e1; }
+    .map-grip { width: 40px; height: 4px; border-radius: 999px; background: #a6b5c9; }
+    .map-sheet-handle:active .map-grip { background: var(--day-ink); }
+    .map-return { display: none; }
 
     /* Keep the map visible while the timeline scrolls. */
     html:has(#schedule-view.map-open:not([hidden])) { overflow: hidden; }
@@ -342,7 +344,6 @@
     }
     @media (max-width: 799px) {
       #schedule-view.map-open { display: grid; grid-template-rows: minmax(0, 41fr) minmax(0, 59fr); }
-      #schedule-view.map-open.map-tall { grid-template-rows: minmax(0, 58fr) minmax(0, 42fr); }
       #schedule-view.map-open .day-intro { display: none; }
       #schedule-view.map-open .day-map-shell {
         height: 100%; margin: 0 calc(-1 * var(--gutter)); border-radius: 0; border-inline: 0;
@@ -601,7 +602,7 @@
         <div class="day-map-shell" id="day-map-shell" hidden>
           <div class="day-map-bar">
             <button class="guide-launch day-map-chip" type="button" aria-haspopup="dialog" aria-controls="journey-dialog" hidden>이동 가이드</button>
-            <button type="button" class="day-map-chip" id="map-fit-btn">전체 보기</button>
+            <button type="button" class="day-map-chip" id="map-fit-btn">전체 동선</button>
             <a class="day-map-chip" href="https://maps.app.goo.gl/Qh3cP3YgHowUYvVt9" target="_blank" rel="noopener noreferrer">북마크 ↗</a>
           </div>
           <div class="day-map-canvas" id="day-map-canvas" aria-label="선택한 날짜 동선 지도"></div>
@@ -610,7 +611,10 @@
       </div>
 
       <div class="schedule-sheet" id="schedule-sheet">
-        <button class="map-sheet-handle" id="map-sheet-handle" type="button" aria-label="지도 확대" aria-expanded="false" aria-controls="day-map-shell"><span></span></button>
+        <button class="map-sheet-handle" id="map-sheet-handle" type="button" aria-label="지도 전체 화면" aria-expanded="false" aria-controls="day-map-shell schedule-scroll">
+          <span class="map-grip"></span>
+          <span class="map-return"><span data-icon="list"></span>일정 보기</span>
+        </button>
         <div class="schedule-scroll" id="schedule-scroll" role="region" aria-label="일정 목록">
           <div class="schedule" id="schedule"></div>
           <nav class="day-pager" id="day-pager" aria-label="날짜 이동"></nav>
@@ -764,10 +768,10 @@
 
   <nav class="dock" aria-label="주요 메뉴">
     <div class="dock-items" id="dock">
-      <button type="button" data-view="schedule"><span data-icon="calendar"></span>일정</button>
-      <button type="button" data-view="shopping"><span data-icon="shopping"></span>쇼핑</button>
+      <button type="button" data-view="schedule"><span data-icon="calendar"></span><span class="nav-label">일정</span></button>
+      <button type="button" data-view="shopping"><span data-icon="shopping"></span><span class="nav-label">쇼핑</span></button>
       <button type="button" data-view="prep"><span data-icon="notes"></span><span class="nav-label">공유 노트</span></button>
-      <button type="button" data-view="info"><span data-icon="info"></span>여행 정보</button>
+      <button type="button" data-view="info"><span data-icon="info"></span><span class="nav-label">여행 정보</span></button>
     </div>
   </nav>
 
@@ -1762,16 +1766,19 @@
     const scheduleScroll = $('schedule-scroll');
     const headerBar = document.querySelector('.topbar');
     const dockBar = document.querySelector('.dock');
+    const masthead = headerBar.querySelector('.masthead');
 
     function sizeSchedulePanels() {
       const dockInset = parseFloat(getComputedStyle(dockBar).bottom) || 0;
       document.documentElement.style.setProperty('--trip-header-height',headerBar.offsetHeight + 'px');
+      document.documentElement.style.setProperty('--masthead-height',masthead.offsetHeight + 'px');
       document.documentElement.style.setProperty('--trip-dock-height',(dockBar.offsetHeight + dockInset) + 'px');
     }
     const layoutObserver = new ResizeObserver(sizeSchedulePanels);
     layoutObserver.observe(headerBar);
     layoutObserver.observe(dockBar);
     function syncMapShellVisibility() {
+      expandBars();
       const mobileMapOpen = !desktopMap.matches && mapModeOpen;
       const show = desktopMap.matches || mobileMapOpen;
       const split = show && document.body.dataset.tripServer !== 'viewer';
@@ -1792,10 +1799,23 @@
       updateScrollTopButton();
     }
     const mapHandle = $('map-sheet-handle');
-    function resizeMap(tall) {
-      scheduleView.classList.toggle('map-tall',tall);
-      mapHandle.setAttribute('aria-expanded',String(tall));
-      mapHandle.setAttribute('aria-label',tall ? '지도 축소' : '지도 확대');
+    // Keep the same Leaflet instance when the sheet is tucked away. A marker
+    // picked in full view takes precedence over the previous list position.
+    let fullMap = null;
+    function setFullMap(open) {
+      if (open === !!fullMap) return;
+      const previous = fullMap;
+      fullMap = open ? {scrollTop:scheduleScroll.scrollTop, target:null} : null;
+      expandBars();
+      scheduleView.classList.toggle('map-fullscreen',open);
+      mapHandle.setAttribute('aria-expanded',String(open));
+      mapHandle.setAttribute('aria-label',open ? '일정 보기 · 지도 전체 화면 닫기' : '지도 전체 화면');
+      sizeSchedulePanels();
+      if (previous) {
+        if (previous.target?.isConnected) revealStop(previous.target,true);
+        else scheduleScroll.scrollTop = previous.scrollTop;
+      }
+      updateScrollTopButton();
     }
     mapToggle.addEventListener('click', () => {
       if (desktopMap.matches) {
@@ -1805,12 +1825,17 @@
       const top = mapModeOpen ? scheduleScroll.getBoundingClientRect().top : headerBar.getBoundingClientRect().bottom;
       const anchor = $('schedule').querySelector('.visit[open]') || [...$('schedule').children].find(n => n.getBoundingClientRect().bottom > top + 15);
       mapModeOpen = !mapModeOpen;
-      resizeMap(false);
+      setFullMap(false);
       syncMapShellVisibility();
       if (anchor) revealStop(anchor.querySelector('summary') || anchor);
       if (mapModeOpen && activeVisit) window.routeMap?.focus(currentDay.visits.find(v => v.id === activeVisit));
     });
-    mapHandle.addEventListener('click', () => resizeMap(!scheduleView.classList.contains('map-tall')));
+    mapHandle.addEventListener('click', () => setFullMap(!fullMap));
+    document.addEventListener('keydown',event => {
+      if (event.key !== 'Escape' || !fullMap || document.querySelector('dialog[open]')) return;
+      setFullMap(false);
+      mapHandle.focus({preventScroll:true});
+    });
     desktopMap.addEventListener('change', () => {
       if (currentView === 'schedule') syncMapShellVisibility();
     });
@@ -1900,6 +1925,7 @@
       $('day-note').hidden = true;
     }
     function selectDay(day, persist = true) {
+      if (fullMap) fullMap = {scrollTop:0, target:null};
       currentDay = day;
       $('schedule-view').dataset.day = day.id;
       activeVisit = null;
@@ -1929,7 +1955,9 @@
     });
 
     function showView(view, focusHeading = true) {
+      expandBars();
       if (document.body.dataset.tripServer === 'viewer') view = 'schedule';
+      if (view !== 'schedule') setFullMap(false);
       if (view === 'transport') view = 'info';
       const changed = currentView !== view;
       currentView = view;
@@ -1973,18 +2001,23 @@
     },true);
     function revealStop(node, center = false) {
       if (!node) return;
+      if (fullMap && scheduleScroll.contains(node)) {
+        fullMap.target = node;
+        return;
+      }
       const rect = node.getBoundingClientRect();
+      const bottom = dockBar.offsetHeight ? dockBar.getBoundingClientRect().top : window.innerHeight;
       const insideMapList = scheduleView.classList.contains('map-open') && scheduleScroll.contains(node);
       if (insideMapList) {
         const viewport = scheduleScroll.getBoundingClientRect();
-        if (center || rect.top < viewport.top + 5 || rect.bottom > viewport.bottom - 5) {
-          const offset = center ? Math.max(8,(viewport.height - rect.height) / 2) : 8;
+        const end = Math.min(viewport.bottom,bottom);
+        if (center || rect.top < viewport.top + 5 || rect.bottom > end - 5) {
+          const offset = center ? Math.max(8,(end - viewport.top - rect.height) / 2) : 8;
           scheduleScroll.scrollTo({top:scheduleScroll.scrollTop + rect.top - viewport.top - offset});
         }
         return;
       }
       const top = headerBar.getBoundingClientRect().bottom;
-      const bottom = dockBar.offsetHeight ? dockBar.getBoundingClientRect().top : window.innerHeight;
       if (center || rect.top < top + 5 || rect.bottom > bottom - 5) node.scrollIntoView({block:center ? 'center' : 'start'});
     }
     function focusStop(node) {
@@ -1995,6 +2028,7 @@
     function openVisit(id) {
       const visit = $('visit-' + id);
       if (!visit) return;
+      setFullMap(false);
       showView('schedule',false);
       visit.open = true;
       activeVisit = id;
@@ -2055,6 +2089,53 @@
     }, {passive: true});
     $('schedule').addEventListener('touchcancel',() => { swipeStart = null; },{passive:true});
 
+    // Only respond to reading gestures. Opening a card, panning the map and
+    // focusing a field can scroll the page without a change of reading direction.
+    const mobileBars = matchMedia('(max-width:799px) and (min-height:501px)');
+    let reading = null;
+    function expandBars() {
+      reading = null;
+      document.body.classList.remove('bars-compact');
+    }
+    function readingList() {
+      return currentView === 'schedule' && scheduleView.classList.contains('map-open')
+        ? scheduleScroll : document.scrollingElement;
+    }
+    function watchReading(event) {
+      if (!mobileBars.matches || fullMap || event.target.closest?.('dialog,.day-map-shell,input,textarea,.dock')) return;
+      const list = readingList();
+      if (list === scheduleScroll && !list.contains(event.target)) return;
+      if (!reading || reading.list !== list || performance.now() > reading.until) {
+        reading = {list, anchor:Math.max(0,list.scrollTop)};
+      }
+      reading.until = performance.now() + 800;
+    }
+    function updateBars(event) {
+      if (!mobileBars.matches || fullMap) return;
+      const list = readingList();
+      if (event.target !== (list === scheduleScroll ? list : document)) return;
+      if (list.scrollTop <= 4) return expandBars();
+      if (reading?.list !== list || performance.now() > reading.until) return;
+      const end = list.scrollHeight - list.clientHeight;
+      const y = Math.min(list.scrollTop,end);
+      const compact = document.body.classList.contains('bars-compact');
+      // At the end, the expanding list itself can reduce scrollTop.
+      if (compact && y >= end - 1) { reading.anchor = y; return; }
+      reading.anchor = compact ? Math.max(reading.anchor,y) : Math.min(reading.anchor,y);
+      if (compact && reading.anchor - y >= 18) expandBars();
+      else if (!compact && y > 88 && y - reading.anchor >= 34) {
+        document.body.classList.add('bars-compact');
+        reading.anchor = y;
+      }
+    }
+    mobileBars.addEventListener('change',expandBars);
+    window.addEventListener('pointerdown',() => { reading = null; },{passive:true});
+    window.addEventListener('touchmove',watchReading,{passive:true});
+    window.addEventListener('wheel',watchReading,{passive:true});
+    window.addEventListener('scroll',updateBars,{passive:true});
+    scheduleScroll.addEventListener('scroll',updateBars,{passive:true});
+    document.addEventListener('keydown',event => { if (event.key === 'Tab') expandBars(); });
+
     /* Floating Scroll-to-Top */
     function scrollScheduleTop(behavior) {
       const scroller = scheduleView.classList.contains('map-open') ? scheduleScroll : window;
@@ -2067,7 +2148,7 @@
       const scrolled = (split ? scheduleScroll.scrollTop : window.scrollY) >= 380;
       let pagerVisible = false;
       if (scrolled && inSchedule && !$('day-pager').hidden) {
-        const bottom = split ? scheduleScroll.getBoundingClientRect().bottom : dockBar.getBoundingClientRect().top;
+        const bottom = dockBar.offsetHeight ? dockBar.getBoundingClientRect().top : window.innerHeight;
         pagerVisible = $('day-pager').getBoundingClientRect().top < bottom;
       }
       $('scroll-top-btn').hidden = !scrolled || pagerVisible;
