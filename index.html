@@ -1764,6 +1764,7 @@
     /* Schedule and map layout */
     let mapModeOpen = false;
     const desktopMap = matchMedia('(min-width: 800px)');
+    const adaptiveBars = matchMedia('(max-width:799px) and (min-height:501px), (any-pointer:coarse) and (min-height:501px)');
     const mapToggle = $('toggle-map');
     const mapShell = $('day-map-shell');
     const scheduleView = $('schedule-view');
@@ -1785,7 +1786,10 @@
       expandBars();
       const mobileMapOpen = !desktopMap.matches && mapModeOpen;
       const show = desktopMap.matches || mobileMapOpen;
-      const split = show && document.body.dataset.tripServer !== 'viewer';
+      // On a wide touch screen let Safari scroll the document. The map stays
+      // visible in the sticky left column without locking the page to a sheet.
+      const pageScroll = desktopMap.matches && adaptiveBars.matches && !fullMap;
+      const split = show && !pageScroll && document.body.dataset.tripServer !== 'viewer';
       const wasSplit = scheduleView.classList.contains('map-open');
       sizeSchedulePanels();
       mapShell.hidden = !show;
@@ -1814,10 +1818,12 @@
       scheduleView.classList.toggle('map-fullscreen',open);
       mapHandle.setAttribute('aria-expanded',String(open));
       mapHandle.setAttribute('aria-label',open ? '일정 보기 · 지도 전체 화면 닫기' : '지도 전체 화면');
-      sizeSchedulePanels();
+      // The device may have rotated to a two-column layout while the map was full.
+      if (previous && desktopMap.matches) syncMapShellVisibility();
+      else sizeSchedulePanels();
       if (previous) {
         if (previous.target?.isConnected) revealStop(previous.target,true);
-        else scheduleScroll.scrollTop = previous.scrollTop;
+        else readingList().scrollTo({top:previous.scrollTop,behavior:'instant'});
       }
       updateScrollTopButton();
     }
@@ -1840,9 +1846,16 @@
       setFullMap(false);
       mapHandle.focus({preventScroll:true});
     });
-    desktopMap.addEventListener('change', () => {
-      if (currentView === 'schedule') syncMapShellVisibility();
-    });
+    function updateScheduleLayout() {
+      if (currentView !== 'schedule') return expandBars();
+      const before = readingList();
+      const offset = before.scrollTop;
+      syncMapShellVisibility();
+      const after = readingList();
+      if (!fullMap && before !== after) after.scrollTo({top:offset,behavior:'instant'});
+    }
+    desktopMap.addEventListener('change',updateScheduleLayout);
+    adaptiveBars.addEventListener('change',updateScheduleLayout);
     const dateKey = 'tokyo-yokohama-dec26-selected-date';
     const clock = new Intl.DateTimeFormat('en-CA', {
       timeZone:'Asia/Tokyo', year:'numeric', month:'2-digit', day:'2-digit',
@@ -2095,8 +2108,9 @@
 
     // Only respond to reading gestures. Opening a card, panning the map and
     // focusing a field can scroll the page without a change of reading direction.
-    const mobileBars = matchMedia('(max-width:799px) and (min-height:501px)');
     let reading = null;
+    // WebKit can expose the new scrollTop before the first passive wheel event.
+    const lastScrollTop = new WeakMap();
     function expandBars() {
       reading = null;
       document.body.classList.remove('bars-compact');
@@ -2106,22 +2120,23 @@
         ? scheduleScroll : document.scrollingElement;
     }
     function watchReading(event) {
-      if (!mobileBars.matches || fullMap || event.target.closest?.('dialog,.day-map-shell,input,textarea,.dock')) return;
+      if (!adaptiveBars.matches || fullMap || event.target.closest?.('dialog,.day-map-shell,input,textarea,.dock')) return;
       const list = readingList();
       if (list === scheduleScroll && !list.contains(event.target)) return;
       if (!reading || reading.list !== list || performance.now() > reading.until) {
-        reading = {list, anchor:Math.max(0,list.scrollTop)};
+        reading = {list, anchor:lastScrollTop.get(list) ?? 0};
       }
       reading.until = performance.now() + 800;
     }
     function updateBars(event) {
-      if (!mobileBars.matches || fullMap) return;
+      if (!adaptiveBars.matches || fullMap) return;
       const list = readingList();
       if (event.target !== (list === scheduleScroll ? list : document)) return;
-      if (list.scrollTop <= 4) return expandBars();
-      if (reading?.list !== list || performance.now() > reading.until) return;
       const end = list.scrollHeight - list.clientHeight;
-      const y = Math.min(list.scrollTop,end);
+      const y = Math.max(0,Math.min(list.scrollTop,end));
+      lastScrollTop.set(list,y);
+      if (y <= 4) return expandBars();
+      if (reading?.list !== list || performance.now() > reading.until) return;
       const compact = document.body.classList.contains('bars-compact');
       // At the end, the expanding list itself can reduce scrollTop.
       if (compact && y >= end - 1) { reading.anchor = y; return; }
@@ -2132,7 +2147,6 @@
         reading.anchor = y;
       }
     }
-    mobileBars.addEventListener('change',expandBars);
     window.addEventListener('pointerdown',() => { reading = null; },{passive:true});
     window.addEventListener('touchmove',watchReading,{passive:true});
     window.addEventListener('wheel',watchReading,{passive:true});

@@ -462,7 +462,9 @@ body:has(#schedule-view:not([hidden]) .photo-toggle[aria-expanded=true]) .scroll
   .topbar { border-bottom-color:rgba(66,83,112,.12); }
   .date:not([aria-current]) { background:rgba(225,231,241,.52); color:#495a71; }
 }
-@media screen and (max-width:799px) and (min-height:501px) {
+/* The navigation follows touch capability independently of the map columns. */
+@media screen and (max-width:799px) and (min-height:501px),
+       screen and (any-pointer:coarse) and (min-height:501px) {
   body { --bar-shift:0px; --dock-clearance:calc(74px + env(safe-area-inset-bottom)); }
   body:not(:has(#schedule-view.map-fullscreen)) .topbar { padding-top:env(safe-area-inset-top); }
   .topbar { transform:translateY(calc(0px - var(--bar-shift))); }
@@ -478,7 +480,7 @@ body:has(#schedule-view:not([hidden]) .photo-toggle[aria-expanded=true]) .scroll
     border:1px solid rgba(255,255,255,.88); border-radius:32px;
     box-shadow:0 1px 3px rgba(21,42,77,.09),0 5px 20px rgba(21,42,77,.12),0 0 0 .5px rgba(21,42,77,.08);
   }
-  .dock-items { display:flex; padding:3px; }
+  .dock-items { display:flex; width:100%; gap:2px; padding:3px; }
   .dock button { flex:1 1 0; border-radius:26px; gap:1px; min-height:46px; color:#43536b; }
   .dock button [data-icon] { display:flex; }
   .dock button[aria-current="page"] { color:#21498a; background:rgba(200,219,250,.56); }
@@ -491,6 +493,30 @@ body:has(#schedule-view:not([hidden]) .photo-toggle[aria-expanded=true]) .scroll
   .bars-compact .dock button:not([aria-current]) .nav-label {
     position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; white-space:nowrap;
   }
+  @media (prefers-reduced-motion:no-preference) {
+    .topbar { transition:transform .22s ease-out; }
+    .masthead { transition:opacity .16s ease; }
+    .dock { transition:width .22s ease-out; }
+  }
+}
+@media screen and (min-width:800px) and (min-height:501px) and (any-pointer:coarse) {
+  .topbar { background-color:rgba(250,252,255,.89); }
+  /* A stable map size avoids refitting Leaflet while Safari's controls move. */
+  .page:has(> #schedule-view:not([hidden]):not(.map-fullscreen)) { padding-top:14px; }
+  #schedule-view:not(.map-open) .schedule-left-rail {
+    top:calc(var(--trip-header-height) + 14px);
+    transform:translateY(calc(0px - var(--bar-shift)));
+    height:calc(100svh - var(--trip-header-height) - var(--dock-clearance) - 14px);
+    grid-template-rows:auto minmax(218px,1fr);
+    min-width:0; overflow-y:auto;
+  }
+  .day-map-shell { min-height:0; margin-bottom:0; }
+  .schedule-sheet { min-width:0; }
+  @media (prefers-reduced-motion:no-preference) {
+    .schedule-left-rail { transition:transform .22s ease-out; }
+  }
+}
+@media screen and (max-width:799px) and (min-height:501px) {
   /* Extend only the list beneath the dock. The map keeps its scale as the title slides out. */
   .page:has(> #schedule-view.map-open:not([hidden]):not(.map-fullscreen)) {
     transform:translateY(calc(0px - var(--bar-shift)));
@@ -510,10 +536,8 @@ body:has(#schedule-view:not([hidden]) .photo-toggle[aria-expanded=true]) .scroll
   .dock button:not([aria-current]):hover { background:transparent; }
 }
 @media screen and (max-width:799px) and (min-height:501px) and (prefers-reduced-motion:no-preference) {
-  .topbar,.page:has(> #schedule-view.map-open:not([hidden]):not(.map-fullscreen)) { transition:transform .22s ease-out; }
+  .page:has(> #schedule-view.map-open:not([hidden]):not(.map-fullscreen)) { transition:transform .22s ease-out; }
   #schedule-view.map-open .schedule-sheet { transition:margin-bottom .22s ease-out; }
-  .masthead { transition:opacity .16s ease; }
-  .dock { transition:width .22s ease-out; }
 }
 @media (prefers-reduced-transparency:reduce) {
   .topbar,.dock { background:#fafcff; -webkit-backdrop-filter:none; backdrop-filter:none; }

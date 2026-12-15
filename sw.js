@@ -1,7 +1,7 @@
 // Only the public Pages shell is eligible. No API data, provider tiles, or room URLs.
 const root = new URL('./',self.location.href);
 const prefix = 'tokyo-static-' + root.pathname + '-';
-const version = prefix + '20261215-4';
+const version = prefix + '20261215-5';
 const page = new URL('index.html',root).href;
 const shell = ['index.html','stage2.css','stage2.js','trip-planner.js','route-map.js','journey-guide.js',
   'apple-touch-icon.png','favicon-16.png','favicon-32.png',

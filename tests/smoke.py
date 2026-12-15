@@ -28,9 +28,9 @@ def intercept(route):
         return route.fulfill(json={'rate':8.1,'date':'2026-12-14'})
     return route.fulfill(status=204)
 
-def new(url,sw=False):
+def new(url,sw=False,*,mobile=True):
     page = browser.new_page(service_workers='allow' if sw else 'block',locale='ko-KR',timezone_id='America/Los_Angeles',
-        viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
+        viewport={'width':390,'height':844},has_touch=True,is_mobile=mobile)
     page.set_default_timeout(6500)
     page.on('pageerror',lambda error: errors.append(str(error)+' '+str(error.stack)))
     page.route('**/*',intercept)
@@ -206,6 +206,84 @@ def mobile_bars():
     p.close()
     print('PASS mobile bars, small scrolls, touch targets, split map and last stop',flush=True)
 
+def tablet_bars():
+    p=new(urls['site']+'/#itinerary-17')
+    q=p.locator
+    def read_at(y):
+        q('#schedule' if q('#schedule-view').is_visible() else 'main').dispatch_event('wheel',{'deltaY':y-p.evaluate('scrollY')})
+        p.evaluate("top=>window.scrollTo({top,behavior:'instant'})",y)
+        p.wait_for_timeout(350)
+    def check_bars(compact):
+        assert q('.masthead').is_visible()!=compact
+        assert (q('.dock').bounding_box()['width']<260)==compact
+        assert p.evaluate("""()=>{
+          const dock=document.querySelector('.dock').getBoundingClientRect();
+          return document.documentElement.scrollWidth<=innerWidth+1 && dock.bottom<=innerHeight &&
+            [...document.querySelectorAll('#dock button')].every(b=>{
+              const r=b.getBoundingClientRect();
+              return r.width>=44 && r.height>=44 && r.left>=dock.left && r.right<=dock.right;
+            })
+        }""")
+    for w,h in [(1024,660),(1180,820),(1366,1024)]:
+        p.set_viewport_size({'width':w,'height':h})
+        p.wait_for_timeout(300)
+        check_bars(False)
+        assert p.evaluate("""()=>{
+          const list=document.querySelector('#schedule-scroll');
+          return getComputedStyle(document.documentElement).overflowY!=='hidden'
+            && list.scrollHeight<=list.clientHeight+1 && document.scrollingElement.scrollHeight>innerHeight;
+        }"""),(w,h)
+        if w==1180: snap(p,'tablet-expanded')
+        initial=q('#day-map-canvas').bounding_box()
+        read_at(480)
+        check_bars(True)
+        assert p.evaluate('scrollY')>380 and q('#schedule-scroll').evaluate('el=>el.scrollTop')==0
+        expect(q('.date[aria-current]')).to_be_in_viewport()
+        expect(q('#scroll-top-btn')).to_be_visible()
+        expect(q('.leaflet-control-attribution')).to_be_in_viewport()
+        after=q('#day-map-canvas').bounding_box()
+        assert abs(after['height']-initial['height'])<2 and 40<initial['y']-after['y']<60
+        if w==1180: snap(p,'tablet-compact')
+        read_at(310)
+        check_bars(False)
+        read_at(0)
+    p.set_viewport_size({'width':1024,'height':660})
+    q('#weather-toggle').tap()
+    rail=q('.schedule-left-rail')
+    rail.evaluate('el=>el.scrollTop=el.scrollHeight')
+    expect(q('.leaflet-control-attribution')).to_be_in_viewport()
+    q('#weather-toggle').tap()
+    read_at(10000)
+    assert q('#day-pager').evaluate('el=>el.getBoundingClientRect().bottom')<=q('.dock').bounding_box()['y']
+    q('.date[data-day="18"]').tap()
+    p.wait_for_timeout(350)
+    check_bars(False)
+    assert p.evaluate('scrollY')==0
+    # A long shopping list exercises document scrolling outside the itinerary.
+    p.evaluate("""localStorage.setItem('tokyo-dec26-shopping-v1',JSON.stringify({
+      products:Array.from({length:18},(_,i)=>({id:String(i),title:'QA '+i,store:'GU',person:'pilgyu'})),stores:[]
+    }))""")
+    for key in ('shopping','prep','info'):
+        view(p,key)
+        read_at(240)
+        check_bars(True)
+        expect(q('#dock [aria-current]')).to_have_attribute('data-view',key)
+        read_at(0)
+        check_bars(False)
+    p.close()
+    # Playwright exposes wheel input in WebKit's desktop mode. Keep touch enabled.
+    p=new(urls['site']+'/#itinerary-17',mobile=False)
+    p.set_viewport_size({'width':1194,'height':734})
+    expect(p.locator('#day-map-canvas')).to_be_visible()
+    p.mouse.move(900,550)
+    p.mouse.wheel(0,516)
+    expect(p.locator('.masthead')).to_be_hidden()
+    assert p.evaluate('scrollY')>300
+    p.mouse.wheel(0,-260)
+    expect(p.locator('.masthead')).to_be_visible()
+    p.close()
+    print('PASS tablet document scroll, sticky map, bars, dates, weather, tabs and wheel',flush=True)
+
 def fullscreen():
     p=new(urls['site']+'/#itinerary-17')
     q=p.locator
@@ -249,7 +327,7 @@ def fullscreen():
     expect(q('.route-pin.selected')).to_have_text('3')
     assert tile_zoom()==zoom
     q('#map-fit-btn').tap()
-    for w,h in [(320,568),(768,1024),(844,390),(390,844)]:
+    for w,h in [(320,568),(768,1024),(1024,768),(844,390),(390,844)]:
         p.set_viewport_size({'width':w,'height':h})
         p.wait_for_timeout(200)
         assert p.evaluate("""()=>{
@@ -615,6 +693,7 @@ try:
         browser=getattr(pw,engine).launch()
         if not os.environ.get('TRIP_RESILIENCE_ONLY'):
             mobile_bars()
+            tablet_bars()
             fullscreen()
             photos()
             journey()
