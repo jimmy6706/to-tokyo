@@ -702,7 +702,7 @@
     text('생성 ' + new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Tokyo',dateStyle:'medium',timeStyle:'short'}).format(new Date()),22,'#565e69');
     y += 18;
     visits.forEach((visit,index) => {
-      const choice = visit.optional && visit.displayTime !== '선택' ? ' · 선택' : '';
+      const choice = visit.optional && visit.displayTime !== '선택' ? ' · 선택' : visit.status === '권장' ? ' · 권장' : '';
       text((index ? '↓  ' : '') + visit.displayTime + choice + '  ' + visit.label,30,'#20283a',800);
       if (visit.condition && visit.activity !== 'lodging') text(visit.condition,25,'#565e69');
       for (const note of selection.filter(note=>note.place === placeKey(visit) && (!note.visit || note.visit === noteKey(day,visit)))) {

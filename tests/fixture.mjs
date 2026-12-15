@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createTripServer } from '../server.mjs';
 
 const root = new URL('../',import.meta.url);
-const allowed = new Set(['index.html','trip-planner.js','stage2.css','stage2.js','route-map.js','sw.js',
+const allowed = new Set(['index.html','trip-planner.js','stage2.css','stage2.js','route-map.js','journey-guide.js','sw.js',
   'vouchers/index.html','vouchers/sw.js','vendor/leaflet/leaflet.js','vendor/leaflet/leaflet.css']);
 // Simulate a network drop at the origin, even where browser offline emulation
 // blocks navigation before the service worker gets a fetch event.

@@ -368,6 +368,7 @@ export function createTripServer({database, origin = '', pagesUrl = '', roomKey 
     ['/vouchers/index.html',voucherPage],
     ['/vouchers/sw.js',[readFileSync(join(core,'vouchers/sw.js')),'text/javascript; charset=utf-8']],
     ['/route-map.js',[readFileSync(join(core,'route-map.js')),'text/javascript; charset=utf-8']],
+    ['/journey-guide.js',[readFileSync(join(core,'journey-guide.js')),'text/javascript; charset=utf-8']],
     ['/vendor/leaflet/leaflet.js',[readFileSync(join(core,'vendor/leaflet/leaflet.js')),'text/javascript; charset=utf-8']],
     ['/vendor/leaflet/leaflet.css',[readFileSync(join(core,'vendor/leaflet/leaflet.css')),'text/css; charset=utf-8']],
     ['/trip-planner.js',[readFileSync(join(core,'trip-planner.js')),'text/javascript; charset=utf-8']],

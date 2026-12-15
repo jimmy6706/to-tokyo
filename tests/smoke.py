@@ -41,6 +41,62 @@ def new(url,sw=False):
 def view(page,key):
     page.locator('#dock [data-view='+key+']').tap()
 
+def journey():
+    p=new(urls['site']+'/#itinerary-16')
+    q=p.locator
+    for day,count in zip(range(16,21),[7,13,15,11,6]):
+        q(f'.date[data-day="{day}"]').tap()
+        expect(q('.guide-context')).to_have_count(q('.visit').count())
+        expect(q('.move .guide-leg')).to_have_count(q('.move').count())
+        q('.day-guide-row .guide-launch').tap()
+        expect(q('#journey-dialog')).to_be_visible()
+        expect(q('.guide-step')).to_have_count(count)
+        expect(q('.guide-step[open]')).to_have_count(0)
+        assert p.evaluate("""() => [...document.querySelectorAll('#journey-content a')].every(a =>
+            a.protocol==='https:' && !decodeURIComponent(a.href).includes('undefined'))""")
+        assert p.evaluate("""() => [...document.querySelectorAll('.guide-step')].every(row =>
+            document.getElementById('visit-'+row.dataset.visitId))""")
+        if day in (17,20): snap(p,'guide'+str(day))
+        q('#journey-dialog form button').tap()
+        if day>=18:
+            expect(q('.visit').first).to_contain_text(['07:45','08:30','07:25'][day-18])
+            expect(q('.visit').first).to_contain_text('권장')
+        if day==18:
+            assert p.evaluate("currentDay.visits.slice(5,9).map(v=>v.id)") == ['marronnier','muji','uniqlo','ginzaTsutaya']
+            expect(q('.guide-walk').filter(has_text='450m')).to_have_attribute('href',re.compile('travelmode=walking'))
+            q('#toggle-map').tap()
+            q('.day-map-bar .guide-launch').tap()
+            photo=q('.guide-step').filter(has_text='도쿄타워 주변 선택 핀')
+            photo.locator('summary').tap()
+            photo.locator('.guide-return').tap()
+            expect(q('#visit-tower .photo-toggle')).to_have_attribute('aria-expanded','true')
+            expect(q('#visit-tower .photo-tag').first).to_have_text('도보 약 400m · 6분')
+            expect(q('.camera-pin')).to_have_count(3)
+            q('#toggle-map').tap()
+    q('.date[data-day="17"]').tap()
+    q('#visit-redbrick > summary').tap()
+    q('#visit-redbrick .guide-context').tap()
+    expect(q('.guide-step[open]')).to_contain_text('17:15')
+    snap(p,'guide-context')
+    q('.guide-step[open] .guide-return').tap()
+    expect(q('#visit-tokyoStation')).to_have_attribute('open','')
+    q('.move-summary').nth(2).tap()
+    for label,arrival in [('비 올 때','15:54'),('바로 복귀','19:21'),('야경 후','18:15')]:
+        q('.move[open] .guide-switch button').filter(has_text=label).tap()
+        expect(q('.move[open] .guide-time')).to_contain_text(arrival)
+        expect(q('.move[open] [aria-pressed=true]')).to_have_text(label)
+    q('.move[open] .guide-leg').evaluate("el=>el.closest('details').scrollIntoView({block:'center'})")
+    snap(p,'guide-inline')
+    for width in [320,390,768,1200]:
+        p.set_viewport_size({'width':width,'height':760})
+        assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        q('.day-guide-row .guide-launch').tap()
+        q('.guide-step').evaluate_all("rows=>rows.forEach(row=>row.open=true)")
+        assert q('#journey-dialog').evaluate('el=>el.scrollWidth<=el.clientWidth')
+        q('#journey-dialog form button').tap()
+    print('PASS 52 guide entries, visit links, walking links, alternate routes, 320–1200px',flush=True)
+    p.close()
+
 def local():
     p=new(urls['site']+'/#itinerary-18')
     q=p.locator
@@ -56,7 +112,14 @@ def local():
     p.wait_for_timeout(260)
     after=m.bounding_box()
     assert before==after,(before,after)
-    expect(q('.move[open] .link--directions')).to_be_visible()
+    links=q('.move[open] .link--directions')
+    expect(links).to_have_count(2)
+    for i,start in enumerate(['airbnb','tabataSouth']):
+        expect(links.nth(i)).to_be_visible()
+        assert links.nth(i).evaluate("""(a,key)=>{
+            const params=new URL(a.href).searchParams;
+            return params.get('origin')===places[key] && params.get('destination')===places.asakusa;
+        }""",start)
     m.tap()
     q('#toggle-map').tap()
     expect(q('.route-pin')).not_to_have_count(0)
@@ -240,6 +303,9 @@ def resilience():
     expect(q('#kirin .value')).to_have_text('QA-ONLY')
     p.goto(urls['site']+'/#itinerary-20',wait_until='domcontentloaded')
     expect(q('#visit-rs248')).to_contain_text('RS248')
+    q('.day-guide-row .guide-launch').tap()
+    expect(q('#journey-content')).to_contain_text('스카이라이너 119호')
+    q('#journey-dialog form button').tap()
     view(p,'info')
     expect(q('#booking-list')).to_contain_text('RS248')
     fixture.stdin.write('up\n')
@@ -308,6 +374,9 @@ def resilience():
     p.reload(wait_until='domcontentloaded')
     expect(q('#day-cue')).to_contain_text('21:00까지')
     expect(q('#day-cue')).to_contain_text('우에노에서 짐')
+    q('#day-cue .guide-options').tap()
+    expect(q('.guide-step[open]')).to_contain_text('17:15')
+    q('#journey-dialog form button').tap()
     q('#weather-toggle').tap()
     p.route('**/v1/forecast*',lambda r:r.fulfill(status=503,body='error'))
     q('.date[data-day="20"]').tap()
@@ -317,6 +386,9 @@ def resilience():
     p.clock.set_fixed_time('2026-11-29T00:00:00Z')
     q('.date[data-day="19"]').tap()
     expect(q('#weather-toggle')).to_contain_text('예보 범위 밖')
+    p.clock.set_fixed_time('2026-12-19T22:28:00Z')
+    q('.date[data-day="20"]').tap()
+    expect(q('#day-cue')).to_contain_text('권장 출발 · 07:25–07:30')
     p.clock.set_fixed_time('2026-12-19T23:18:00Z')
     p.goto(urls['site']+'/index.html')
     expect(q('#schedule-title')).to_contain_text('12/20')
@@ -331,6 +403,7 @@ try:
     with sync_playwright() as pw:
         browser=getattr(pw,engine).launch()
         if not os.environ.get('TRIP_RESILIENCE_ONLY'):
+            journey()
             local()
             shared()
         resilience()

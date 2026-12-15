@@ -1,9 +1,9 @@
 // Only the public Pages shell is eligible. No API data, provider tiles, or room URLs.
 const root = new URL('./',self.location.href);
 const prefix = 'tokyo-static-' + root.pathname + '-';
-const version = prefix + '20261214-3';
+const version = prefix + '20261215-1';
 const page = new URL('index.html',root).href;
-const shell = ['index.html','stage2.css','stage2.js','trip-planner.js','route-map.js',
+const shell = ['index.html','stage2.css','stage2.js','trip-planner.js','route-map.js','journey-guide.js',
   'vendor/leaflet/leaflet.css','vendor/leaflet/leaflet.js'].map(path=>new URL(path,root).href);
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache = await caches.open(version);

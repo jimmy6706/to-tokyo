@@ -4,15 +4,15 @@
   'use strict';
   const photos = {
     '18/muji': [
-      {name:'긴자 4초메 · 세이코 시계탑', coords:[35.6716709,139.7650083], tag:'긴자식스 방향',
+      {name:'긴자 4초메 · 세이코 시계탑', coords:[35.6716709,139.7650083], walk:'260m · 4분', tag:'긴자식스 방향',
         tip:'주오도리에서 시계탑 쪽을 바라보세요. 금요일에는 보행자 전용 거리가 아니니 인도에서 촬영하세요.'}
     ],
     '18/tower': [
-      {name:'시바공원 4-4 · 타워 사이드', coords:[35.6575563,139.7449252], tag:'타워 남쪽',
+      {name:'시바공원 4-4 · 타워 사이드', coords:[35.6575563,139.7449252], walk:'400m · 6분', tag:'타워 남쪽',
         tip:'북마크 메모는 자판기 주변이에요. 북동쪽이 타워 방향이에요. 주차장 출입구는 비워 두세요.'},
-      {name:'히가시아자부 1-3', coords:[35.6582261,139.7438673], tag:'롯폰기 방향',
+      {name:'히가시아자부 1-3', coords:[35.6582261,139.7438673], walk:'400m · 6분', tag:'롯폰기 방향',
         tip:'아자부다이 사마리아 맨션 주소 핀이에요. 건물에 들어가지 말고 공공 보도에서 동쪽 타워 방향을 확인하세요.'},
-      {name:'미나토 구립 시바공원 쪽', coords:[35.6551856,139.7479592], tag:'별도 우회',
+      {name:'미나토 구립 시바공원 쪽', coords:[35.6551856,139.7479592], walk:'650m · 10분', tag:'별도 우회',
         tip:'시바공원 4-8 핀에서 북서쪽이 타워 방향이에요. 롯폰기와 반대편이니 일찍 도착한 경우에만 고려하세요.'}
     ]
   };
@@ -22,7 +22,7 @@
   let fitted = true;
   let pendingPaint;
   const isVisible = () => !mapShell.hidden && !scheduleView.hidden;
-  const position = v => placeCoords[v.place];
+  const position = v => placeCoords[v.mapPoint || v.place];
   const spotsFor = visit => visit ? photos[dayForVisit(visit).id + '/' + visit.id] || [] : [];
   const visibleSpots = () => selected && $('visit-' + selected.id)?.querySelector('.photo-toggle[aria-expanded=true]') ? spotsFor(selected) : [];
   const google = (spot, visit) => {
@@ -64,8 +64,8 @@
       locate.setAttribute('aria-label',spot.name + ' 지도에서 강조');
       locate.append(svgIcon('pin',15),spot.name);
       if (document.body.dataset.tripServer === 'viewer') locate.disabled = true;
-      const distance = formatDistance(straightDistance(position(visit),spot.coords));
-      row.append(el('span','photo-tag','직선 약 ' + distance),locate,
+      const distance = spot.walk ? '도보 약 ' + spot.walk : '직선 약 ' + formatDistance(straightDistance(position(visit),spot.coords));
+      row.append(el('span','photo-tag',distance),locate,
         el('p','',spot.tag+' · '+spot.tip));
       addLinks(row,google(spot,visit));
       panel.append(row);
@@ -83,8 +83,9 @@
         if (end.mode || end.optional || !position(end)) continue;
         if (start && start.place !== end.place) {
           const move = end.inbound.at(-1);
-          // The last Friday card denotes a departure station, not a train to that station.
-          const mode = end.id === 'tameike' ? null : move?.mode;
+          // Walking pairs also include the leg to Friday’s departure station.
+          const mode = window.journeyGuide?.walkEstimate(day,start,end) ? 'walk' :
+            end.id === 'tameike' ? null : move?.mode;
           const transit = mode && mode !== 'walk';
           const color = transit ? '#2457a3' : mode === 'walk' ? '#087359' : '#5c687d';
           const a = position(start), b = position(end);
