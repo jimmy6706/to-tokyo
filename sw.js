@@ -1,11 +1,11 @@
 // Only the public Pages shell is eligible. No API data, provider tiles, or room URLs.
 const root = new URL('./',self.location.href);
 const prefix = 'tokyo-static-' + root.pathname + '-';
-const version = prefix + '20261219-1';
+const version = prefix + '20261219-2';
 const font = new URL('vendor/pretendard/PretendardVariable.woff2',root).href;
 const page = new URL('index.html',root).href;
 const shell = ['index.html','stage2.css','stage2.js','trip-planner.js','route-map.js','journey-guide.js',
-  'ledger.js','expenses.js','expenses.css','vendor/pretendard/font.css',
+  'fx.js','tax-free.js','fx.css','ledger.js','expenses.js','expenses.css','vendor/pretendard/font.css',
   'apple-touch-icon.png','favicon-16.png','favicon-32.png',
   'vendor/leaflet/leaflet.css','vendor/leaflet/leaflet.js'].map(path=>new URL(path,root).href);
 self.addEventListener('install',event=>event.waitUntil((async()=>{

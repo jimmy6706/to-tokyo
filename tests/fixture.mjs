@@ -6,7 +6,7 @@ import { createTripServer } from '../server.mjs';
 
 const root = new URL('../',import.meta.url);
 const allowed = new Set(['index.html','trip-planner.js','stage2.css','stage2.js','route-map.js','journey-guide.js','sw.js',
-  'ledger.js','expenses.js','expenses.css',
+  'fx.js','tax-free.js','fx.css','ledger.js','expenses.js','expenses.css',
   'vendor/pretendard/font.css','vendor/pretendard/PretendardVariable.woff2',
   'apple-touch-icon.png','favicon-16.png','favicon-32.png',
   'vouchers/index.html','vouchers/sw.js','vendor/leaflet/leaflet.js','vendor/leaflet/leaflet.css']);

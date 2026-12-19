@@ -2,7 +2,7 @@
 
 ## 기존 GitHub Pages 주소에서 함께 편집
 
-GitHub Pages는 저장소 루트의 `index.html`, `trip-planner.js`, `route-map.js`, `journey-guide.js`, `stage2.js`, `stage2.css`, `sw.js`, `apple-touch-icon.png`, `favicon-16.png`, `favicon-32.png`와 `vendor/leaflet/`, `vendor/pretendard/`, `vouchers/`를 같은 상대 경로로 제공한다. 공동 저장 서버는 Node.js 24 이상을 지원하는 HTTPS 호스트에서 `node server.mjs`로 실행한다. 두 배포에 같은 버전의 코드를 사용한다.
+GitHub Pages는 저장소 루트의 `index.html`, `trip-planner.js`, `route-map.js`, `journey-guide.js`, `stage2.js`, `stage2.css`, `fx.js`, `tax-free.js`, `fx.css`, `sw.js`, `apple-touch-icon.png`, `favicon-16.png`, `favicon-32.png`와 `vendor/leaflet/`, `vendor/pretendard/`, `vouchers/`를 같은 상대 경로로 제공한다. 공동 저장 서버는 Node.js 24 이상을 지원하는 HTTPS 호스트에서 `node server.mjs`로 실행한다. 두 배포에 같은 버전의 코드를 사용한다.
 
 Railway에서 이 저장소를 선택하면 `package.json`에 지정한 Node.js 24와 `npm start`로 서버를 실행한다. 서비스에 공개 도메인을 만들고 `/data`에 볼륨을 연결한 뒤 아래 환경 변수를 설정한다.
 
@@ -73,6 +73,8 @@ python3 tests/smoke.py chromium
 python3 tests/smoke.py webkit
 python3 tests/expenses.py chromium
 python3 tests/expenses.py webkit
+python3 tests/fx.py chromium
+python3 tests/fx.py webkit
 ```
 
 경비 화면 테스트는 입력, 통화 변경, 키보드로 줄어든 화면 높이, 내역과 정산 전환을 확인한다. 실제 iPhone의 키보드와 Safari 도구 막대 동작은 실기기에서 별도 확인한다.

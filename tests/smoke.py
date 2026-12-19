@@ -614,6 +614,10 @@ def shared():
             p.wait_for_function("window.tripSync?.member()==='pilgyu'")
             view(p,'shopping')
             expect(p.locator('.shop-item')).to_have_count(3)
+            view(p,'info')
+            p.locator('#fx-tax').tap()
+            p.locator('#fx-jpy').fill('11000')
+            expect(p.locator('#tf-refund strong')).to_have_text('¥1,000')
         p.close()
     print('PASS member and read-only invitations',flush=True)
 
@@ -664,10 +668,13 @@ def resilience():
     q('#journey-dialog form button').tap()
     view(p,'info')
     expect(q('#booking-list')).to_contain_text('RS248')
+    q('#fx-tax').tap()
+    q('#fx-jpy').fill('5500')
+    expect(q('#tf-cost strong')).to_have_text('¥5,000')
     fixture.stdin.write('up\n')
     fixture.stdin.flush()
     assert fixture.stdout.readline().strip()=='up'
-    print('PASS offline schedule, bookings, voucher in IndexedDB',flush=True)
+    print('PASS offline schedule, bookings, tax-free calculator, voucher in IndexedDB',flush=True)
     p.close()
 
     p=new(urls['room'])
