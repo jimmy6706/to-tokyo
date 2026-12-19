@@ -44,7 +44,7 @@ def view(page,key):
 def journey():
     p=new(urls['site']+'/#itinerary-16')
     q=p.locator
-    for day,count in zip(range(16,21),[7,13,15,11,6]):
+    for day,count in zip(range(16,21),[7,13,15,12,5]):
         q(f'.date[data-day="{day}"]').tap()
         expect(q('.guide-context')).to_have_count(q('.visit').count())
         expect(q('.move .guide-leg')).to_have_count(q('.move').count())
@@ -58,8 +58,8 @@ def journey():
             document.getElementById('visit-'+row.dataset.visitId))""")
         if day in (17,20): snap(p,'guide'+str(day))
         q('#journey-dialog form button').tap()
-        if day>=18:
-            expect(q('.visit').first).to_contain_text(['07:45','08:30','07:25'][day-18])
+        if day in (18,20):
+            expect(q('.visit').first).to_contain_text('07:45' if day==18 else '07:05')
             expect(q('.visit').first).to_contain_text('권장')
         if day==18:
             assert p.evaluate("currentDay.visits.slice(5,9).map(v=>v.id)") == ['marronnier','muji','uniqlo','ginzaTsutaya']
@@ -351,6 +351,69 @@ def fullscreen():
     print('PASS fullscreen, scroll restoration, rotation, Escape, guide return',flush=True)
     p.close()
 
+def saturday():
+    p=new(urls['site']+'/#itinerary-19')
+    q=p.locator
+    p.clock.set_fixed_time('2026-12-19T01:15:00Z')
+    p.reload(wait_until='domcontentloaded')
+    expect(q('#day-cue')).to_contain_text('10:30')
+    expect(q('#visit-moheji .visit-clock')).to_have_text('11:30')
+    shops=['uniqloShibuya','guShibuya','loft','mujiShibuya','parco']
+    evening=['miyashita','catStreet','danton','omote','harajuku','shinjuku',
+             'tochoPlaza','donki','maruetsu','airbnb','tabataSouth-2']
+    def route_order(expected):
+        assert p.evaluate("currentDay.visits.map(v=>v.id)") == ['tocho']+expected+evening
+        assert p.evaluate("""currentDay.visits.every((v,i)=>v.number === i+1 && places[v.place] &&
+            placeCoords[v.place] && v.links.every(([,href])=>!href.includes('undefined')))""")
+        expect(q('.guide-context')).to_have_count(q('.visit').count())
+        expect(q('.move .guide-leg')).to_have_count(q('.move').count())
+        expect(q('#visit-donki')).to_contain_text('신주쿠 동남구점')
+        expect(q('#visit-airbnb')).to_contain_text('숙소에서 저녁')
+        assert p.evaluate("currentDay.visits.filter(v=>v.activity==='lunch').length===1")
+    normal=['moheji','crossing','loccitane']+shops
+    later=['mohejiQueue']+shops+['moheji','crossing','loccitane']
+    route_order(normal)
+    snap(p,'saturday-lunch')
+    p.clock.set_fixed_time('2026-12-19T02:35:00Z')
+    q('.lunch-order button').last.tap()
+    route_order(later)
+    expect(q('#day-cue')).to_contain_text('11:45')
+    expect(q('#visit-moheji .visit-clock')).to_have_text('14:00')
+    expect(q('#visit-mohejiQueue .visit-clock')).to_have_text('11:30')
+    q('#visit-moheji > summary').tap()
+    q('#visit-moheji .guide-context').tap()
+    expect(q('.guide-step[open]')).to_contain_text('파르코 → 모헤지')
+    expect(q('.guide-step')).to_have_count(13)
+    q('#journey-dialog form button').tap()
+    p.reload(wait_until='domcontentloaded')
+    route_order(later)
+    expect(q('.lunch-order button').last).to_have_attribute('aria-pressed','true')
+    p.set_viewport_size({'width':320,'height':640})
+    assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    snap(p,'saturday-shopping')
+    q('#toggle-map').tap()
+    for button,order in [(0,normal),(1,later)]:
+        q('.lunch-order button').nth(button).tap()
+        route_order(order)
+        assert p.evaluate("""Array.from(document.querySelectorAll('.map-target')).flatMap(
+          n=>n.title.split(', ')).length===currentDay.visits.length""")
+    q('#toggle-map').tap()
+    q('#open-meals').tap()
+    expect(q('.meal-row').filter(has_text='모헤지')).to_contain_text('14:00')
+    q('.meal-row').filter(has_text='숙소에서 저녁').tap()
+    expect(q('#visit-airbnb')).to_have_attribute('open','')
+    view(p,'shopping')
+    expect(q('#shopping-title')).to_be_in_viewport()
+    expect(q('.store-preset-btn').filter(has_text='단톤 도쿄')).to_be_visible()
+    expect(q('.store-preset-btn').filter(has_text='마루에츠')).to_be_visible()
+    view(p,'schedule')
+    q('.date[data-day="20"]').tap()
+    expect(q('#visit-nippori')).to_contain_text('17호')
+    expect(q('#visit-nrtSouth')).to_contain_text('08:44')
+    expect(q('#visit-nrtSouth')).to_contain_text('위탁 전')
+    print('PASS both lunch orders, route pins, meal links, JST cue, airport transfer',flush=True)
+    p.close()
+
 def local():
     p=new(urls['site']+'/#itinerary-18')
     q=p.locator
@@ -413,7 +476,7 @@ def local():
     q('.leaflet-control-zoom-out').tap()
     p.wait_for_timeout(400)
     q('#map-sheet-handle').tap()
-    for date,count in zip(range(16,21),[4,13,17,15,4]):
+    for date,count in zip(range(16,21),[4,13,17,20,4]):
         q('.date[data-day="'+str(date)+'"]').tap()
         expect(q('.visit')).to_have_count(count)
         expect(q('.photo-toggle')).to_have_count({17:1,18:5}.get(date,0))
@@ -506,6 +569,8 @@ def shared():
     b.locator('#shop-dialog .dialog-head button').tap()
     expect(c.locator('#store-list')).to_contain_text('새 이름',timeout=8000)
     for p in sessions: view(p,'prep')
+    expect(a.locator('#shared-prep')).to_contain_text('토요일 숙소 저녁 장보기')
+    expect(a.locator('#shared-prep')).to_contain_text('스카이라이너 17호')
     a.get_by_role('button',name='공동 준비물 추가').tap()
     a.locator('[data-kind=shared] input[name=title]').fill('공용 충전기')
     a.locator('[data-kind=shared] [type=submit]').tap()
@@ -572,6 +637,8 @@ def resilience():
     q('#open-vouchers').tap()
     expect(q('#offline-status')).to_contain_text('다시 열 수 있어요')
     icons(p,'여행 바우처')
+    expect(q('#skyliner-out')).to_contain_text('스카이라이너 17호')
+    expect(q('#skyliner-out')).to_contain_text('08:05')
     q('#kirin summary').tap()
     q('#kirin article button').tap()
     q('#kirin [name=code]').fill('QA-ONLY')
@@ -593,7 +660,7 @@ def resilience():
     expect(q('#visit-tower .photo-info').first).to_contain_text('자판기')
     q('.date[data-day="20"]').tap()
     q('.day-guide-row .guide-launch').tap()
-    expect(q('#journey-content')).to_contain_text('스카이라이너 119호')
+    expect(q('#journey-content')).to_contain_text('스카이라이너 17호')
     q('#journey-dialog form button').tap()
     view(p,'info')
     expect(q('#booking-list')).to_contain_text('RS248')
@@ -675,13 +742,13 @@ def resilience():
     p.clock.set_fixed_time('2026-11-29T00:00:00Z')
     q('.date[data-day="19"]').tap()
     expect(q('#weather-toggle')).to_contain_text('예보 범위 밖')
-    p.clock.set_fixed_time('2026-12-19T22:28:00Z')
+    p.clock.set_fixed_time('2026-12-19T22:08:00Z')
     q('.date[data-day="20"]').tap()
-    expect(q('#day-cue')).to_contain_text('권장 출발 · 07:25–07:30')
-    p.clock.set_fixed_time('2026-12-19T23:18:00Z')
+    expect(q('#day-cue')).to_contain_text('권장 출발 · 07:05–07:10')
+    p.clock.set_fixed_time('2026-12-19T22:55:00Z')
     p.goto(urls['site']+'/index.html')
     expect(q('#schedule-title')).to_contain_text('12/20')
-    expect(q('#day-cue')).to_contain_text('08:25')
+    expect(q('#day-cue')).to_contain_text('08:05')
     p.clock.set_fixed_time('2026-12-21T04:00:00Z')
     q('.date[data-day="18"]').tap()
     expect(q('#weather-toggle')).to_contain_text('지난 일정')
@@ -697,6 +764,7 @@ try:
             fullscreen()
             photos()
             journey()
+            saturday()
             local()
             shared()
         resilience()

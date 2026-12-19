@@ -202,7 +202,9 @@
   /* Redesigned Shopping List */
   const shopKey = 'tokyo-dec26-shopping-v1';
   const itineraryStores = [...new Set(days.flatMap(day => day.visits.flatMap(visit => visit.stores || [])))];
-  const presetStores = ['돈키호테 신주쿠 동남구점','유니클로 긴자점','무인양품 긴자점','GU','로손','세이조 이시이','아키하바라 라디오회관'];
+  const todayStores = days.find(day => isoDate(day) === japanTime().date)?.visits.flatMap(v => v.stores || []) || [];
+  const presetStores = [...new Set(['돈키호테 신주쿠 동남구점', ...todayStores,
+    '유니클로 긴자점','무인양품 긴자점','GU','로손','세이조 이시이','아키하바라 라디오회관'])];
   const dialog = $('shop-dialog');
   const dialogBody = $('shop-dialog-body');
   const openedStores = new Set();

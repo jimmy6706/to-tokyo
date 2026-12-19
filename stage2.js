@@ -254,6 +254,14 @@
     const oldOutfits = JSON.stringify(state?.outfits);
     const shopChanged = ['shopping','stores'].some(key => !state || state[key]?.length !== snapshot[key]?.length ||
       snapshot[key]?.some((entry,i) => entry.id !== state[key][i].id || entry.rev !== state[key][i].rev));
+    // Refresh untouched checklist defaults in rooms created before this itinerary revision.
+    for (const item of snapshot.items || []) {
+      const preset = legacy.get(item.id);
+      if (!item.by && preset && ['shinjuku-dinner','return-ticket'].includes(preset.id)) {
+        const {title,stage,detail} = preset;
+        Object.assign(item,{title,stage,detail});
+      }
+    }
     state = snapshot;
     connection(true);
     if (shopChanged) window.tripPlanner?.renderShopping();

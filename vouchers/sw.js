@@ -1,6 +1,6 @@
 // Cache the empty voucher page only. The reservation data lives in IndexedDB.
 const page = new URL('./index.html',self.location.href);
-const cacheName = 'tokyo-dec26-vouchers-v2-' + page.pathname;
+const cacheName = 'tokyo-dec26-vouchers-v3-' + page.pathname;
 const directory = new URL('./',page);
 const fonts = ['font.css','PretendardVariable.woff2'].map(file=>new URL('../vendor/pretendard/'+file,page).href);
 
@@ -14,7 +14,7 @@ self.addEventListener('install',event => {
 });
 
 self.addEventListener('activate',event => {
-  event.waitUntil(Promise.all([self.clients.claim(),caches.delete('tokyo-dec26-vouchers-v1-'+page.pathname)]));
+  event.waitUntil(Promise.all([self.clients.claim(),caches.delete('tokyo-dec26-vouchers-v1-'+page.pathname),caches.delete('tokyo-dec26-vouchers-v2-'+page.pathname)]));
 });
 
 self.addEventListener('fetch',event => {

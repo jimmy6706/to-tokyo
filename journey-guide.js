@@ -83,45 +83,57 @@
       step('azabudai','선택','아자부다이힐스 트리 경유','900m, 13분 + 1.5km, 20분',
         '식당에서 트리를 거쳐 다메이케산노로 가면 직접 걷는 9분에 비해 약 24분이 더 들어요. 긴자에 짐이 있으면 회수부터 고려하세요.',walk('tsujihan','azabudai','트리까지'),walk('azabudai','tameike','역까지'))
     ],
-    19:[
-      step('tabataSouth','출발','도청 개장 전에 도착하려면','08:30~08:35 출발 권장',
-        '다바타역 08:45 야마노테선을 타면 도청 09:16 도착 예시예요. 08:50에 나서면 09:33쯤 도착해요.',train('airbnb','tocho')),
-      step('tocho','전망대','숙소 → 다바타 → 신주쿠 → 도청','08:30 → 09:12 · 42분',
-        '숙소에서 10분 걸어 08:40 다바타 → 08:59 신주쿠 → 약 850m, 13분 걸어 도청이에요. 12월 19일 남전망대는 09:30 개장 예정이에요. 입장 및 하행 엘리베이터 대기는 별도예요.',train('airbnb','tocho'),walk('shinjuku','tocho','신주쿠역 → 도청')),
-      step('moheji','점심','도청 → JR 신주쿠 → 모헤지','10:08 → 10:29 · 21분',
-        '10:05에는 도청 밖으로 나와요. 약 1km, 15분 걸어 사이쿄선 10:23 → 10:27 시부야, 건물까지 약 2분이에요. 12층 매장까지 올라가는 시간과 줄을 고려하세요. 10:45 대기 목표, 11시 개점이에요.',train('tocho','moheji')),
-      step('starbucks','도보','모헤지 → 스크램블 교차로 → 스타벅스','300m, 5분 + 190m, 3분',
-        '스타벅스 이름이 중복돼 시부야 TSUTAYA 건물로 확인했어요. 교차로 대표 지점과 건물 출입구 사이의 우회가 반영될 수 있어요. QFRONT 2층이고 현금 결제는 안 돼요.',walk('crossing','starbucks'),['매장 안내',urls.starbucks]),
-      step('catStreet','도보','시부야 TSUTAYA → 미야시타파크 → 캣스트리트','450m, 6분 + 600m, 9분',
-        '캣스트리트는 길이 길어서 지도 핀까지의 시간으로 잡았어요. 옥상 이동이나 상점 구경은 별도예요.',walk('starbucks','miyashita','미야시타파크'),walk('miyashita','catStreet','캣스트리트')),
-      step('omote','도보','캣스트리트 → 진구마에 교차로 → 하라주쿠역','550m, 8분 + 350m, 6분',
-        '진구마에 교차로에서는 하라카도를 기준으로 길을 찾으세요. 카페는 이 근처에서 골라요.',walk('catStreet','omote','교차로까지'),walk('omote','harajuku','하라주쿠역')),
-      step('blueCave','야경','하라주쿠역 → 오모테산도 → 푸른 동굴','350m, 5분 + 850m, 12분',
-        '16:30 하라카도 쪽에서 출발하면 16:42 전후에 도착해요. 하라주쿠역에서 바로 가면 800m, 11분이에요. 요요기공원 가로수길 점등은 17~22시예요.',walk('omote','blueCave'),walk('harajuku','blueCave','하라주쿠역 출발')),
-      step('shinjuku','저녁','푸른 동굴 → JR 신주쿠역','17:30 → 17:49 · 19분',
-        '요요기공원 케야키 가로수길에서 걸어 17:42 시부야역 야마노테선 이용 예시예요. 도에이 신주쿠니시구치역과 JR 신주쿠역은 달라요. 저녁 식당이 정해지면 식당까지의 시간도 더하세요.',train('blueCave','shinjuku')),
-      step('tochoPlaza','야경','신주쿠 → 도청 도민광장','JR 역 지점 600m, 8분 / 신주쿠니시구치역 1km, 14분',
-        '출발지는 JR 신주쿠역으로 지정하세요. 신주쿠니시구치역은 다른 역이에요. 도청 공연은 17:30부터 30분 간격으로 21:30이 마지막 시작이에요. 관람할 회차 20분 전에는 역 근처에서 출발하는 걸 권해요.',walk('shinjuku','tochoPlaza'),['공연 안내',urls.nightLight]),
-      step('donki','쇼핑','도민광장 → 돈키호테 동남구점 → 신주쿠역','1.1km, 17분 + 110m, 2분',
-        '매장까지 약 17분, 매장에서 역까지 약 2분이에요. 지하 통로와 개찰구를 찾는 시간은 더 남겨 두세요.',walk('tochoPlaza','donki')),
-      step('tabataSouth-2','귀가','돈키호테 → 다바타 숙소','21:30 → 22:00 · 30분',
-        '21:34 신주쿠역 야마노테선, 도보 합계 약 12분이에요. 밤 쇼핑이 길어지면 귀가 시각도 늦어져요. 귀국 열차의 좌석과 교환 절차를 미리 확인하세요.',train('donki','airbnb'))
-    ],
     20:[
-      step('tabataNorth','출발','체크아웃 → 다바타 북쪽 출구','07:25~07:30 권장 · 도보 약 12분',
-        '캐리어가 있으면 남쪽 계단 대신 엘리베이터가 있는 북쪽으로 가세요. 숙소에서 북쪽 출구 앞 아트레비까지 약 850m예요. 지도에서 역만 검색하면 계단 쪽을 안내할 수 있어요.',walk('airbnb','atre','북쪽 출구까지'),['JR 역 안내',urls.tabata]),
-      step('nippori','환승','다바타 → JR 닛포리 → 게이세이 환승','07:57 → 08:01 또는 08:02 → 08:06',
-        '우에노 방면 야마노테선이나 게이힌도호쿠선에 타세요. 07:57 열차는 닛포리에서 환승과 발권에 24분, 08:02 열차는 19분 남아요. 내리면 게이세이 환승 표지를 따라가세요.',walk('airbnb','atre','숙소 → 북쪽 출구'),train('tabataNorth','nippori','다바타 → 닛포리')),
-      step('nrtSouth','열차','스카이라이너 119호','닛포리 08:25 → 나리타 T1 09:09',
-        '게이세이 휴일표와 지도 모두 44분이에요. 09:05 공항 제2빌딩에서 내리지 말고 종점까지 가세요. 좌석 확정 및 현장 교환 필요 여부는 실제 표 종류에 따라 달라요.',train('nippori','nrtStation'),['공식 시간표',urls.skylinerTimes]),
-      step('nrtSouth','공항','나리타공항역 → T1 남쪽 윙 4층','역에서 윙 지점까지 지도 약 500m, 8분',
-        '역에 도착하면 남쪽 윙 4층으로 바로 올라가 체크인하고 짐을 맡기세요. 출발 2시간 전인 09:25까지 16분 남아요. 층간 이동과 수속 대기는 별도예요.',map('nrtSouth','남쪽 윙'),['공항 안내',urls.naritaAirSeoul]),
+      step('tabataNorth','출발','체크아웃 → 다바타 북쪽 출구','07:05~07:10 권장 · 도보 약 12분',
+        '캐리어를 끌고 북쪽 출구 앞 아트레비까지 약 850m 걸어요. 북쪽 출구 엘리베이터로 승강장에 내려가세요.',walk('airbnb','atre','북쪽 출구까지'),['JR 역 안내',urls.tabata]),
+      step('nippori','환승','다바타 → JR 닛포리 → 게이세이 환승','07:32 → 07:36 또는 07:37 → 07:41 전후',
+        '게이힌도호쿠선 우에노·도쿄 방면으로 두 정거장이에요. 닛포리에서 게이세이 환승 표지를 따라가세요. 07:41에 내리면 출발까지 24분 남아요. 현장 교환이 필요하면 이른 편을 타세요.',walk('airbnb','atre','숙소 → 북쪽 출구'),train('tabataNorth','nippori','다바타 → 닛포리'),['JR 휴일 시간표',urls.jrTabata]),
+      step('nrtSouth','열차','스카이라이너 17호','닛포리 08:05 → 나리타 T1 08:44',
+        '게이세이 휴일 시간표 기준 39분이에요. 08:41 공항 제2빌딩역을 지나 종점 나리타공항역에서 내려요.',train('nippori','nrtStation'),['공식 시간표',urls.skylinerTimes]),
+      step('nrtSouth','공항','나리타 T1 남쪽 윙 4층 · 면세 확인 후 짐 부치기','08:44 도착 · 항공편 출발까지 2시간 41분',
+        '수하물을 맡기기 전에 여권과 면세품을 준비해 출국장 키오스크 또는 Visit Japan Web으로 세관 확인을 받아요. 검사 안내가 뜨면 물품을 보여 주세요. 이후 에어서울 카운터로 가요.',map('nrtSouth','남쪽 윙'),['면세 절차',urls.naritaRefund],['공항 안내',urls.naritaAirSeoul]),
       step('rs248','항공','나리타 T1 → 인천 T2','RS248 · 11:25 → 14:05',
-        '에어서울 나리타 수속 마감은 10:35예요. 출발 50분 전까지 수속을 마치고 탑승권에서 탑승구와 탑승 마감 시각을 확인하세요.',['수속 안내',urls.airSeoulCheckin]),
-      step('nippori','대안','더 일찍 공항에 도착하고 싶다면','17호 08:05 → 08:44',
-        '공항에 25분 일찍 도착해요. 표 변경 가능 여부를 확인한 뒤 이 열차를 택한다면 숙소 출발도 07:05~07:10으로 앞당기세요.',['공식 시간표',urls.skylinerTimes])
+        '에어서울 나리타 수속 마감은 10:35예요. 출발 50분 전까지 수속을 마치고 탑승권에서 탑승구와 탑승 마감 시각을 확인하세요.',['수속 안내',urls.airSeoulCheckin])
     ]
   };
+  function saturdayGuide(shoppingFirst) {
+    const cafe = step('loccitane','카페','모헤지 → 스크램블 교차로 → 록시땅 카페','도보 약 5~10분 · 층간 이동 별도',
+      '하치코 방향으로 나와 교차로를 건너면 시부야역 앞 빌딩 2~3층이에요. 창가 자리 대기가 길면 머무는 시간을 줄여요.',walk('moheji','crossing','교차로까지'),walk('crossing','loccitane','카페까지'),['카페 안내',urls.loccitane]);
+    const shops = step('uniqloShibuya','쇼핑','유니클로 → 로프트 → 무인양품 → 파르코',shoppingFirst ? '11:45~13:45 · 14:00 모헤지 복귀' : '13:25~15:45 · 16:05 단톤 도착 목표',
+      '유니클로 도겐자카점부터 시작해요. GU는 선택이에요. 로프트와 무인양품을 연달아 보고 파르코에서 꼼데가르송을 찾아요. 각 매장에서 여권을 제시하고 면세 등록과 환급 방법을 확인하세요.',
+      walk(shoppingFirst ? 'moheji' : 'loccitane','uniqloShibuya','유니클로까지'),walk('uniqloShibuya','loft','로프트까지'),walk('loft','mujiShibuya','무인양품까지'),walk('mujiShibuya','parco','파르코까지'),['면세 안내',urls.taxFree]);
+    const returnLunch = step('moheji','점심','파르코 → 모헤지 재방문','13:45 출발 → 14:00 전후 도착',
+      '교차로를 지나 시부야역으로 돌아와 스크램블 스퀘어 12층에서 새로 줄을 서요. 식사 후 록시땅 카페에 들르고 시간이 빠듯하면 단톤으로 바로 가세요.',walk('parco','moheji'),['매장 안내',urls.moheji]);
+    const last = shoppingFirst ? 'loccitane' : 'parco';
+    return [
+      step('tocho','전망대','JR 신주쿠역 → 도쿄도청 남전망대','10:30 도착 목표 · 10:50 도청 출발',
+        '야마노테선에서 내려 서쪽 출구에서 도청까지 약 15분 걸어요. 10:30이 역 도착 시각이거나 전망대 줄이 길면 11:30 모헤지 도착도 늦어질 수 있어요.',walk('shinjuku','tocho'),['전망대 안내',urls.tocho]),
+      step(shoppingFirst ? 'mohejiQueue' : 'moheji','이동','도청 → JR 신주쿠 → 시부야 스크램블 스퀘어 12층','10:50 출발 → 11:30 모헤지 도착 목표',
+        '신주쿠역까지 약 15분 걸어 11:07 또는 11:11 야마노테선 시부야·시나가와 방면을 타요. 승차 약 7분, 시부야역에서 12층까지 10분 이상 남겨 두세요. 11:00 개점, 예약은 받지 않아요.',
+        walk('tocho','shinjuku','신주쿠역까지'),train('shinjuku','moheji','시부야까지'),['JR 토요일 시간표',urls.jrShinjuku],['매장 안내',urls.moheji]),
+      ...(shoppingFirst ? [shops,returnLunch,cafe] : [cafe,shops]),
+      step('danton','쇼핑',(shoppingFirst ? '록시땅' : '파르코') + ' → 단톤 도쿄','직행 도보 약 15~20분 · 16:05 목표',
+        '미야시타파크와 캣스트리트 산책은 15:30 전에 출발할 수 있을 때만 추가해요. 늦으면 단톤부터 들른 뒤 오모테산도 점등을 봐요.',
+        walk(last,'danton','단톤 직행'),walk(last,'miyashita','미야시타파크 경유'),walk('miyashita','catStreet','캣스트리트'),walk('catStreet','danton','단톤까지')),
+      step('omote','야경','단톤 → 오모테산도 → 하라주쿠역','16:45 하라카도 → 17:05 하라주쿠역',
+        '진구마에 교차로의 하라카도 쪽으로 올라가 가로수 조명을 보며 JR 하라주쿠역으로 걸어요.',walk('danton','omote','하라카도까지'),walk('omote','harajuku','하라주쿠역까지')),
+      step('shinjuku','철도','하라주쿠 → 요요기 → 신주쿠','17:05 역 도착 · 승차 약 5분',
+        'JR 야마노테선 바깥순환 신주쿠·이케부쿠로 방면으로 두 정거장이에요. 신주쿠에서 서쪽 출구로 나가요.',train('harajuku','shinjuku')),
+      step('tochoPlaza','야경','신주쿠역 서쪽 출구 → 도청 도민광장','18:00 공연 · 늦으면 18:30',
+        '서쪽 출구에서 도보 약 10~15분이에요. 역 안 이동을 포함해 여유 있게 출발하세요. 도청 제1본청사 동쪽 외벽을 보는 도민광장으로 가요.',walk('shinjuku','tochoPlaza'),['공연 안내',urls.nightLight]),
+      step('donki','쇼핑','도민광장 → 돈키호테 신주쿠 동남구점','18:35~19:25 · 도보 약 17분',
+        '신주쿠역 동남쪽으로 건너가요. 면세 대기와 계산을 마치면 JR 신주쿠역으로 돌아가세요.',walk('tochoPlaza','donki','돈키호테까지'),walk('donki','shinjuku','JR 신주쿠역까지')),
+      step('maruetsu','장보기','돈키호테 → JR 신주쿠 → 다바타 북쪽 출구 → 마루에츠','19:25 출발 → 20:00 전후 장보기',
+        '야마노테선 이케부쿠로·우에노 방면으로 다바타에서 내려요. 북쪽 출구에서 마루에츠 다바타점까지 도보 5분이에요. 공연이나 쇼핑이 늦어져도 마트는 자정까지 열어요.',train('donki','maruetsu'),walk('tabataNorth','maruetsu','북쪽 출구 → 마트'),['마트 안내',urls.maruetsu]),
+      step('airbnb','저녁','마루에츠 → 다바타 숙소','20:25쯤 장보기 마무리 · 도보 약 15~20분',
+        '장바구니를 챙겨 숙소로 돌아가 저녁을 준비해요. 고기와 채소는 저녁 한 끼 분량만 사세요.',walk('maruetsu','airbnb')),
+      step('tabataSouth-2','귀국','식사 후 짐 정리와 승차권 확인','내일 07:05~07:10 숙소 출발',
+        '면세품과 영수증을 챙겨요. 변경한 스카이라이너 17호의 좌석과 교환 여부를 확인하고 아침에 바로 출발할 수 있게 짐을 정리해요.',['공식 시간표',urls.skylinerTimes])
+    ];
+  }
+  guide[19] = saturdayGuide(false);
+  const shoppingFirstGuide = saturdayGuide(true);
+  const stepsFor = day => day.shoppingFirst ? shoppingFirstGuide : guide[day.id];
   // Each pair describes only the walk between the two named points. Other
   // connectors keep their straight-line label. Walking estimates exclude stops.
   const walks = {
@@ -131,9 +143,13 @@
         'marronnier/muji':'64m · 1분', 'muji/uniqlo':'450m · 7분', 'uniqlo/ginzaTsutaya':'240m · 3분',
         'ginzaTsutaya/west':'400m · 6분', 'west/ginzaStation':'280m · 4분',
         'keyaki/roppongi':'110m · 2분', 'tsujihan/tameike':'650m · 9분', 'tsujihan/azabudai':'900m · 13분'},
-    19:{'moheji/crossing':'300m · 5분', 'crossing/starbucks':'190m · 3분', 'starbucks/miyashita':'450m · 6분',
-        'miyashita/catStreet':'600m · 9분', 'catStreet/omote':'550m · 8분',
-        'omote/harajuku':'350m · 6분', 'harajuku/omote':'350m · 5분'}
+    19:{'moheji/crossing':'5분', 'crossing/loccitane':'1~2분', 'loccitane/uniqloShibuya':'3~5분',
+        'moheji/uniqloShibuya':'8~12분', 'uniqloShibuya/guShibuya':'4~5분', 'guShibuya/loft':'4~5분',
+        'uniqloShibuya/loft':'5~7분', 'loft/mujiShibuya':'1~2분', 'mujiShibuya/parco':'2~3분',
+        'parco/moheji':'10~15분', 'parco/miyashita':'5~8분', 'loccitane/miyashita':'6~9분',
+        'miyashita/catStreet':'600m · 9분', 'catStreet/danton':'3~5분',
+        'parco/danton':'15~20분', 'loccitane/danton':'15~20분', 'danton/omote':'5~7분',
+        'omote/harajuku':'350m · 6분', 'maruetsu/airbnb':'15~20분'}
   };
   const dialog = $('journey-dialog');
   const content = $('journey-content');
@@ -141,7 +157,8 @@
     16:{rs267:'capsule',ke2105:'capsule-2'},
     17:{capsule:'ueno',bankoku:'redbrick',redbrick:'tokyoStation',marunouchi:'shinMaru'},
     18:{tabataSouth:'asakusa',uniqlo:'muji',ginzaTsutaya:'muji',west:'tower',ginzaStation:'tower',roppongi:'tsujihan'},
-    19:{crossing:'starbucks',miyashita:'catStreet',harajuku:'blueCave','omote-2':'blueCave'}
+    19:{crossing:'loccitane',guShibuya:'uniqloShibuya',loft:'uniqloShibuya',mujiShibuya:'uniqloShibuya',
+        parco:'uniqloShibuya',miyashita:'danton',catStreet:'danton',harajuku:'shinjuku'}
   };
   const walkEstimate = (day,from,to) => walks[day.id]?.[from.place + '/' + to.place];
   function walkLink(day,from,to) {
@@ -183,7 +200,7 @@
     const pinned = el('p','guide-intro',day.note);
     content.append(pinned);
     let target;
-    for (const item of guide[day.id]) {
+    for (const item of stepsFor(day)) {
       const row = el('details','guide-step');
       row.dataset.visitId = item.id;
       const heading = el('summary','guide-step-summary');
@@ -196,7 +213,7 @@
       content.append(row);
       if (item===focus) {row.open=true;target=row;}
     }
-    content.append(el('p','guide-foot','Google Maps에서 여행 날짜별로 조회한 예시예요. 당일 출발편과 승강장은 길찾기에서 다시 확인하세요. 도보는 대기·촬영·건물 안 이동을 제외한 예상 시간이에요.'));
+    content.append(el('p','guide-foot','일본 현지 시각 기준이에요. 당일 출발편과 승강장은 길찾기에서 다시 확인하세요. 도보는 대기·촬영·건물 안 이동을 제외한 예상 시간이에요.'));
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
     if (target) {
@@ -207,7 +224,7 @@
   }
   function attachVisit(body,day,visit) {
     const key = linked[day.id]?.[visit.id] || visit.id;
-    const item = guide[day.id].find(r=>r.id===key);
+    const item = stepsFor(day).find(r=>r.id===key);
     if (!item) return;
     const jump = button('','guide-context',()=>show(day,item));
     jump.setAttribute('aria-haspopup','dialog');
@@ -217,7 +234,7 @@
   // Show the connecting journey directly in an expanded rail row. Alternative
   // examples never change route order or the times in the shared itinerary.
   function attachMove(body,day,visit) {
-    const entries = guide[day.id].filter(x=>x.id===visit?.id);
+    const entries = stepsFor(day).filter(x=>x.id===visit?.id);
     if (!entries.length) return false;
     const choices = el('div','guide-switch');
     const panel = el('div','guide-leg');
@@ -236,7 +253,7 @@
       body.append(choices);
     }
     select(entries[0]);
-    body.append(panel,el('p','guide-source','12/15 조회 · 이동 예시'));
+    body.append(panel,el('p','guide-source',day.id >= '19' ? '12/19 기준 · 이동 예시' : '12/15 조회 · 이동 예시'));
     return true;
   }
   for (const control of document.querySelectorAll('.guide-launch')) {
@@ -244,7 +261,7 @@
     control.addEventListener('click',()=>show(currentDay));
   }
   function showForVisit(day,id) {
-    show(day,guide[day.id].find(item=>item.id===id));
+    show(day,stepsFor(day).find(item=>item.id===id));
   }
   window.journeyGuide = {attachVisit,attachMove,walkLink,walkEstimate,showForVisit};
 })();

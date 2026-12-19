@@ -428,6 +428,8 @@ body:has(#schedule-view:not([hidden]) .photo-toggle[aria-expanded=true]) .scroll
 .guide-walk:hover .link-label { text-decoration:underline; }
 .guide-switch { display:flex; gap:4px; flex-wrap:wrap; margin:3px 0 8px; }
 .guide-switch button { min-height:38px; background:transparent; color:#4b5a70; font-size:.78rem; font-weight:680; padding:6px 8px; border:0; border-radius:8px; }
+.guide-switch.lunch-order { margin:6px 0 8px 36px; padding:3px; border:1px solid var(--line); border-radius:12px; background:var(--surface); }
+.lunch-order button { flex:1 0 auto; min-height:42px; }
 .guide-switch button[aria-pressed=true] { background:var(--day-soft); color:var(--day-ink); box-shadow:0 0 0 1px var(--day-border) inset; }
 .guide-alternative { display:block; font-size:.85rem; line-height:1.4; margin-bottom:3px; }
 .guide-time { display:block; font-size:.84rem; font-weight:700; font-variant-numeric:tabular-nums; color:var(--day-ink); }

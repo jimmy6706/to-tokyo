@@ -56,7 +56,7 @@
   };
   const container = $('day-map-canvas');
   const caption = $('map-caption');
-  let map, tiles, paths, markers, day, selected, camera, group;
+  let map, tiles, paths, markers, day, mappedVisits, selected, camera, group;
   let fitted = true;
   let pendingPaint;
   const isVisible = () => !mapShell.hidden && !scheduleView.hidden;
@@ -309,12 +309,12 @@
     }
   }
   const areas = {
-    '닛포리':['nippori'], '기린 공장':['kirin'], '하네다 T3':['hnd'], '다바타':['airbnb','tabataNorth','tabataSouth'], '우에노':['capsule','ueno'], '요코하마':['araiya','bankoku','redbrick'],
+    '닛포리':['nippori'], '기린 공장':['kirin'], '하네다 T3':['hnd'], '다바타':['airbnb','tabataNorth','tabataSouth','maruetsu'], '우에노':['capsule','ueno'], '요코하마':['araiya','bankoku','redbrick'],
     '도쿄역':['tokyoStation','marunouchi','shinMaru'], '아사쿠사':['asakusa','nakamise'],
     '긴자':['imakatsu','marronnier','uniqlo','muji','ginzaTsutaya','west','ginzaStation'],
     '롯폰기':['keyaki','roppongi','tsujihan','azabudai','tameike'], '나리타 T1':['nrtSouth','nrt'],
-    '신주쿠':['shinjuku','donki','tocho','tochoPlaza'], '시부야':['moheji','crossing','starbucks','miyashita','blueCave'],
-    '하라주쿠':['harajuku','omote','catStreet']
+    '신주쿠':['shinjuku','donki','tocho','tochoPlaza'], '시부야':['moheji','crossing','loccitane','uniqloShibuya','guShibuya','loft','mujiShibuya','parco','miyashita'],
+    '하라주쿠':['harajuku','omote','catStreet','danton']
   };
   const areaName = visit => Object.keys(areas).find(key=>areas[key].includes(visit.place)) || visit.label;
   function describe() {
@@ -414,8 +414,9 @@
       window.addEventListener('online',updateTiles);
       window.addEventListener('offline',updateTiles);
     }
-    if (day !== date) {
+    if (mappedVisits !== date.visits) {
       day = date;
+      mappedVisits = date.visits;
       overview();
     }
   }
